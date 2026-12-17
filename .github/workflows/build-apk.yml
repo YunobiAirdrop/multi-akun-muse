@@ -49,13 +49,23 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          echo "=== Files check ==="
+          [ -f app/google-services.json ] && echo "google-services.json: OK" || echo "google-services.json: MISSING"
+          [ -f debug.keystore ] && echo "debug.keystore: OK" || echo "debug.keystore: MISSING"
+          set -o pipefail
           if [ -f ./gradlew ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --console=plain 2>&1 | tee /tmp/gradle.log
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon --console=plain 2>&1 | tee /tmp/gradle.log
           fi
           cp app/build/outputs/apk/debug/app-debug.apk USVault.apk
+
+      - name: Print concise error summary on failure
+        if: failure()
+        run: |
+          echo "=== TAIL OF BUILD LOG ==="
+          tail -n 35 /tmp/gradle.log || true
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
