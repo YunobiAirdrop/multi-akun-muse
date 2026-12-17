@@ -16,8 +16,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'stokwebyakis@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDeviceHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
     }
 
     function incoming() {
@@ -26,6 +37,29 @@ service cloud.firestore {
 
     function existing() {
       return resource.data;
+    }
+
+    function isUserPremium(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+             get(/databases/$(database)/documents/users/$(userId)).data.planTier == 'PREMIUM';
+    }
+
+    function isValidUserVaultProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 32 &&
+             data.username.matches('^[a-zA-Z0-9_.\\-]+$') &&
+             data.email is string && data.email.size() <= 160 &&
+             data.planTier in ['FREE', 'PREMIUM'] &&
+             isValidDeviceHash(data.deviceHash) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDeviceLock(data, deviceHash) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidDeviceHash(data.deviceHash) && data.deviceHash == deviceHash &&
+             data.ownerUsername is string && data.ownerUsername.size() >= 3 && data.ownerUsername.size() <= 32 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
     function isValidAccountProfile(data, userId) {
@@ -57,9 +91,93 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidPaymentOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 32 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.planTier == 'PREMIUM' &&
+             data.amountIdr is int && data.amountIdr >= 1000 && data.amountIdr <= 10000000 &&
+             data.gatewayProvider is string && data.gatewayProvider.size() >= 1 && data.gatewayProvider.size() <= 40 &&
+             data.referenceCode is string && data.referenceCode.size() >= 1 && data.referenceCode.size() <= 64 &&
+             data.paymentNote is string && data.paymentNote.size() <= 300 &&
+             data.status in ['PENDING', 'PAID', 'REJECTED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStorePublicConfig(data) {
+      return data.gatewayProvider is string && data.gatewayProvider.size() >= 1 && data.gatewayProvider.size() <= 40 &&
+             data.clientKey is string && data.clientKey.size() <= 256 &&
+             data.checkoutUrl is string && data.checkoutUrl.size() <= 512 &&
+             data.qrisOrBankInfo is string && data.qrisOrBankInfo.size() <= 500 &&
+             data.premiumPriceIdr is int && data.premiumPriceIdr >= 1000 && data.premiumPriceIdr <= 10000000 &&
+             data.gatewayEnabled is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminConfig(data) {
+      return data.adminUsername is string && data.adminUsername.size() >= 3 && data.adminUsername.size() <= 32 &&
+             data.passcodeSalt is string && data.passcodeSalt.size() >= 16 && data.passcodeSalt.size() <= 64 &&
+             data.passcodeHash is string && data.passcodeHash.size() == 64 &&
+             data.gatewayProvider is string && data.gatewayProvider.size() >= 1 && data.gatewayProvider.size() <= 40 &&
+             data.apiEndpointUrl is string && data.apiEndpointUrl.size() <= 512 &&
+             data.merchantId is string && data.merchantId.size() <= 128 &&
+             data.gatewayApiToken is string && data.gatewayApiToken.size() <= 512 &&
+             data.webhookVerifyUrl is string && data.webhookVerifyUrl.size() <= 512 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if (isOwner(userId) || isAdmin()) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'username', 'email', 'planTier', 'deviceHash', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'username', 'email', 'planTier', 'deviceHash', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserVaultProfile(incoming(), userId) &&
+                       (incoming().planTier == 'FREE' || isAdmin()) &&
+                       (!exists(/databases/$(database)/documents/device_locks/$(incoming().deviceHash)) ||
+                        get(/databases/$(database)/documents/device_locks/$(incoming().deviceHash)).data.ownerUid == userId ||
+                        isAdmin());
+
+      allow update: if isValidId(userId) &&
+                       isValidUserVaultProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'planTier', 'deviceHash', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                          incoming().planTier == existing().planTier &&
+                          incoming().deviceHash == existing().deviceHash &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'email', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin();
+    }
+
+    match /device_locks/{deviceHash} {
+      allow get: if isSignedIn() && isValidDeviceHash(deviceHash);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidDeviceHash(deviceHash) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'deviceHash', 'ownerUsername', 'createdAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'deviceHash', 'ownerUsername', 'createdAt']) &&
+                       isValidDeviceLock(incoming(), deviceHash);
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidDeviceHash(deviceHash);
+    }
+
     match /users/{userId}/accounts/{accountId} {
-      allow list: if isOwner(userId);
-      allow get: if isOwner(userId) && isValidId(accountId);
+      allow list: if isOwner(userId) || isAdmin();
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(accountId);
 
       allow create: if isOwner(userId) &&
                        isValidId(accountId) &&
@@ -75,7 +193,9 @@ service cloud.firestore {
                          'pinned', 'desktopMode', 'usHubId', 'proxyAddress',
                          'hasActiveSession', 'createdAt', 'updatedAt'
                        ]) &&
-                       isValidAccountProfile(incoming(), userId);
+                       isValidAccountProfile(incoming(), userId) &&
+                       (incoming().slotNumber <= 5 || isUserPremium(userId) || isAdmin()) &&
+                       (incoming().usHubId == 'ny' || isUserPremium(userId) || isAdmin());
 
       allow update: if isOwner(userId) &&
                        isValidId(accountId) &&
@@ -84,6 +204,7 @@ service cloud.firestore {
                        incoming().slotNumber == existing().slotNumber &&
                        incoming().profileKey == existing().profileKey &&
                        incoming().createdAt == existing().createdAt &&
+                       (incoming().usHubId == 'ny' || incoming().usHubId == existing().usHubId || isUserPremium(userId) || isAdmin()) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'platformTag', 'usernameHint', 'accentColorHex',
                          'lastUrl', 'lastTitle', 'pinned', 'desktopMode',
@@ -94,11 +215,12 @@ service cloud.firestore {
     }
 
     match /users/{userId}/vpn_configs/{configId} {
-      allow list: if isOwner(userId);
-      allow get: if isOwner(userId) && isValidId(configId);
+      allow list: if isOwner(userId) || isAdmin();
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(configId);
 
       allow create: if isOwner(userId) &&
                        isValidId(configId) &&
+                       (isUserPremium(userId) || isAdmin()) &&
                        incoming().keys().hasAll([
                          'userId', 'name', 'usHubId', 'endpointHost',
                          'wireGuardConfig', 'createdAt', 'updatedAt'
@@ -111,6 +233,7 @@ service cloud.firestore {
 
       allow update: if isOwner(userId) &&
                        isValidId(configId) &&
+                       (isUserPremium(userId) || isAdmin()) &&
                        isValidVpnConfig(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
@@ -119,6 +242,75 @@ service cloud.firestore {
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(configId);
+    }
+
+    match /payment_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) &&
+                    (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().amountIdr == 50000 &&
+                       incoming().keys().hasAll([
+                         'userId', 'username', 'email', 'planTier', 'amountIdr',
+                         'gatewayProvider', 'referenceCode', 'paymentNote', 'status',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'username', 'email', 'planTier', 'amountIdr',
+                         'gatewayProvider', 'referenceCode', 'paymentNote', 'status',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPaymentOrder(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(orderId) &&
+                       isValidPaymentOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'PENDING' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'paymentNote', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /public_config/store {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+                               incoming().keys().hasAll([
+                                 'gatewayProvider', 'clientKey', 'checkoutUrl',
+                                 'qrisOrBankInfo', 'premiumPriceIdr', 'gatewayEnabled', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'gatewayProvider', 'clientKey', 'checkoutUrl',
+                                 'qrisOrBankInfo', 'premiumPriceIdr', 'gatewayEnabled', 'updatedAt'
+                               ]) &&
+                               isValidStorePublicConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /admin_config/settings {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+                               incoming().keys().hasAll([
+                                 'adminUsername', 'passcodeSalt', 'passcodeHash',
+                                 'gatewayProvider', 'apiEndpointUrl', 'merchantId',
+                                 'gatewayApiToken', 'webhookVerifyUrl', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'adminUsername', 'passcodeSalt', 'passcodeHash',
+                                 'gatewayProvider', 'apiEndpointUrl', 'merchantId',
+                                 'gatewayApiToken', 'webhookVerifyUrl', 'updatedAt'
+                               ]) &&
+                               isValidAdminConfig(incoming());
+      allow delete: if false;
     }
   }
 }

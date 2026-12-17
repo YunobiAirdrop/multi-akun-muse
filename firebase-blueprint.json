@@ -1,155 +1,220 @@
 {
   "entities": {
+    "UserVaultProfile": {
+      "title": "UserVaultProfile",
+      "description": "Registered user profile with username, plan tier (FREE/PREMIUM), and 1-device anti-cheat hash.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID."
+        },
+        "username": {
+          "type": "string",
+          "description": "User-chosen handle (3-32 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email."
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["FREE", "PREMIUM"],
+          "description": "Membership tier: FREE (max 5 accounts) or PREMIUM (unlimited/5000 accounts + perks)."
+        },
+        "deviceHash": {
+          "type": "string",
+          "description": "SHA-256 hash of Android device ID for 1-device anti-cheat enforcement."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "username",
+        "email",
+        "planTier",
+        "deviceHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeviceLock": {
+      "title": "DeviceLock",
+      "description": "Anti-cheat lock binding one device hash to one primary registered UID.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "First registered Firebase UID on this device."
+        },
+        "deviceHash": {
+          "type": "string",
+          "description": "SHA-256 hex digest of device identifier."
+        },
+        "ownerUsername": {
+          "type": "string",
+          "description": "Username bound to this device."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "deviceHash",
+        "ownerUsername",
+        "createdAt"
+      ]
+    },
     "CloudAccountProfile": {
       "title": "CloudAccountProfile",
       "description": "An isolated US-locked multi-account browser profile synced per authenticated user.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this profile."
-        },
-        "slotNumber": {
-          "type": "integer",
-          "description": "Unique account slot number between 1 and 5000."
-        },
-        "profileKey": {
-          "type": "string",
-          "description": "Deterministic WebView ProfileStore key for local session isolation."
-        },
-        "name": {
-          "type": "string",
-          "description": "Display label of the account profile."
-        },
-        "platformTag": {
-          "type": "string",
-          "description": "Target platform preset tag (e.g., Muse AI, Meta AI, Facebook)."
-        },
-        "usernameHint": {
-          "type": "string",
-          "description": "Optional email or handle hint for this account."
-        },
-        "accentColorHex": {
-          "type": "integer",
-          "description": "ARGB accent color integer for UI badge."
-        },
-        "lastUrl": {
-          "type": "string",
-          "description": "Last visited URL in this isolated browser session."
-        },
-        "lastTitle": {
-          "type": "string",
-          "description": "Last visited page title."
-        },
-        "pinned": {
-          "type": "boolean",
-          "description": "Whether this profile is pinned to the top of the vault."
-        },
-        "desktopMode": {
-          "type": "boolean",
-          "description": "Whether desktop US user-agent mode is enabled."
-        },
-        "usHubId": {
-          "type": "string",
-          "description": "Locked United States regional hub identifier (ny, la, chi, mia, dal)."
-        },
-        "proxyAddress": {
-          "type": "string",
-          "description": "Optional US HTTP/SOCKS proxy host:port override."
-        },
-        "hasActiveSession": {
-          "type": "boolean",
-          "description": "Whether an active session has been opened on this device."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server last-update timestamp (FieldValue.serverTimestamp())."
-        }
+        "userId": { "type": "string" },
+        "slotNumber": { "type": "integer" },
+        "profileKey": { "type": "string" },
+        "name": { "type": "string" },
+        "platformTag": { "type": "string" },
+        "usernameHint": { "type": "string" },
+        "accentColorHex": { "type": "integer" },
+        "lastUrl": { "type": "string" },
+        "lastTitle": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "desktopMode": { "type": "boolean" },
+        "usHubId": { "type": "string" },
+        "proxyAddress": { "type": "string" },
+        "hasActiveSession": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "slotNumber",
-        "profileKey",
-        "name",
-        "platformTag",
-        "usernameHint",
-        "accentColorHex",
-        "lastUrl",
-        "lastTitle",
-        "pinned",
-        "desktopMode",
-        "usHubId",
-        "proxyAddress",
-        "hasActiveSession",
-        "createdAt",
-        "updatedAt"
+        "userId", "slotNumber", "profileKey", "name", "platformTag",
+        "usernameHint", "accentColorHex", "lastUrl", "lastTitle",
+        "pinned", "desktopMode", "usHubId", "proxyAddress",
+        "hasActiveSession", "createdAt", "updatedAt"
       ]
     },
     "CloudVpnConfig": {
       "title": "CloudVpnConfig",
-      "description": "User-saved WireGuard US VPN tunnel profile configuration.",
+      "description": "User-saved WireGuard US VPN tunnel profile configuration (Premium).",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this VPN configuration."
-        },
-        "name": {
-          "type": "string",
-          "description": "Display name of the WireGuard US tunnel."
-        },
-        "usHubId": {
-          "type": "string",
-          "description": "United States hub identifier."
-        },
-        "endpointHost": {
-          "type": "string",
-          "description": "Parsed WireGuard peer endpoint host:port."
-        },
-        "wireGuardConfig": {
-          "type": "string",
-          "description": "Full WireGuard configuration text."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server last-update timestamp (FieldValue.serverTimestamp())."
-        }
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "usHubId": { "type": "string" },
+        "endpointHost": { "type": "string" },
+        "wireGuardConfig": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "name",
-        "usHubId",
-        "endpointHost",
-        "wireGuardConfig",
-        "createdAt",
-        "updatedAt"
+        "userId", "name", "usHubId", "endpointHost",
+        "wireGuardConfig", "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Premium lifetime upgrade order (Rp 50.000) awaiting gateway verification or admin approval.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["PREMIUM"] },
+        "amountIdr": { "type": "integer" },
+        "gatewayProvider": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "paymentNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PAID", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "username", "email", "planTier", "amountIdr",
+        "gatewayProvider", "referenceCode", "paymentNote", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "StorePublicConfig": {
+      "title": "StorePublicConfig",
+      "description": "Public checkout configuration visible to signed-in users (no secret keys).",
+      "type": "object",
+      "properties": {
+        "gatewayProvider": { "type": "string" },
+        "clientKey": { "type": "string" },
+        "checkoutUrl": { "type": "string" },
+        "qrisOrBankInfo": { "type": "string" },
+        "premiumPriceIdr": { "type": "integer" },
+        "gatewayEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "gatewayProvider", "clientKey", "checkoutUrl", "qrisOrBankInfo",
+        "premiumPriceIdr", "gatewayEnabled", "updatedAt"
+      ]
+    },
+    "AdminGatewayConfig": {
+      "title": "AdminGatewayConfig",
+      "description": "Admin-only payment gateway API credentials and panel passcode hash.",
+      "type": "object",
+      "properties": {
+        "adminUsername": { "type": "string" },
+        "passcodeSalt": { "type": "string" },
+        "passcodeHash": { "type": "string" },
+        "gatewayProvider": { "type": "string" },
+        "apiEndpointUrl": { "type": "string" },
+        "merchantId": { "type": "string" },
+        "gatewayApiToken": { "type": "string" },
+        "webhookVerifyUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "adminUsername", "passcodeSalt", "passcodeHash",
+        "gatewayProvider", "apiEndpointUrl", "merchantId",
+        "gatewayApiToken", "webhookVerifyUrl", "updatedAt"
       ]
     }
   },
   "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserVaultProfile" },
+      "description": "Registered user vault profiles with FREE/PREMIUM tier and device hash."
+    },
+    "/device_locks/{deviceHash}": {
+      "schema": { "$ref": "#/entities/DeviceLock" },
+      "description": "1-device anti-cheat registry preventing repeated registrations on the same device."
+    },
     "/users/{userId}/accounts/{accountId}": {
-      "schema": {
-        "$ref": "#/entities/CloudAccountProfile"
-      },
-      "description": "User-owned isolated browser account profiles (up to 5,000 slots per user)."
+      "schema": { "$ref": "#/entities/CloudAccountProfile" },
+      "description": "User-owned isolated browser account profiles (5 max for FREE, 5,000 for PREMIUM)."
     },
     "/users/{userId}/vpn_configs/{configId}": {
-      "schema": {
-        "$ref": "#/entities/CloudVpnConfig"
-      },
-      "description": "User-owned WireGuard US VPN configurations."
+      "schema": { "$ref": "#/entities/CloudVpnConfig" },
+      "description": "User-owned WireGuard US VPN configurations (PREMIUM feature)."
+    },
+    "/payment_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "Premium upgrade payment orders (Rp 50.000 lifetime)."
+    },
+    "/public_config/store": {
+      "schema": { "$ref": "#/entities/StorePublicConfig" },
+      "description": "Publicly readable checkout metadata for signed-in users."
+    },
+    "/admin_config/settings": {
+      "schema": { "$ref": "#/entities/AdminGatewayConfig" },
+      "description": "Private admin-only payment gateway credentials and admin passcode hash."
     }
   }
 }

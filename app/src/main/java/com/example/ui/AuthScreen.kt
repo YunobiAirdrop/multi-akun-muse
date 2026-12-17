@@ -262,6 +262,7 @@ fun AuthScreen(
                                     scope = scope,
                                     onAuthCancelled = {
                                         isSigningIn = false
+                                        errorMessage = "Login Google dibatalkan atau ditolak layanan OAuth. Jika memakai Gmail publik pada APK GitHub, pastikan OAuth Consent Screen berstatus Published & debug.keystore.base64 cocok."
                                     }
                                 )
                             },

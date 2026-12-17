@@ -113,6 +113,7 @@ import com.example.uslock.UsRegionLock
 fun IsolatedBrowserScreen(
     profile: AccountProfileEntity,
     totalAccountsCount: Int,
+    isPremium: Boolean,
     sessionManager: ProfileSessionManager,
     vpnState: VpnTunnelState,
     globalProxyAddress: String,
@@ -448,8 +449,11 @@ fun IsolatedBrowserScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            if (profile.isDesktopMode) "Beralih ke Mode Mobile US"
-                                            else "Beralih ke Mode Desktop US"
+                                            when {
+                                                profile.isDesktopMode -> "Beralih ke Mode Mobile US"
+                                                isPremium -> "Beralih ke Mode Desktop US"
+                                                else -> "Mode Desktop US (PRO)"
+                                            }
                                         )
                                     },
                                     leadingIcon = {

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -45,16 +47,15 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.outlined.PushPin
-import com.example.data.CloudAccountProfile
-import com.example.data.UiState
-import com.example.vpn.VpnTunnelState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -87,8 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AccountProfileEntity
-import com.example.data.AccountRepository
+import com.example.data.CloudAccountProfile
 import com.example.data.PlatformPresets
+import com.example.data.UiState
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CobaltPrimary
@@ -100,11 +102,16 @@ import com.example.ui.theme.VaultBorder
 import com.example.ui.theme.VaultSurface
 import com.example.ui.theme.VaultSurfaceElevated
 import com.example.uslock.UsHub
+import com.example.vpn.VpnTunnelState
 
 @Composable
 fun VaultDashboardScreen(
     profiles: List<AccountProfileEntity>,
     totalCount: Int,
+    maxAccountQuota: Int,
+    username: String,
+    isPremium: Boolean,
+    isAdminUser: Boolean,
     searchQuery: String,
     platformFilter: String,
     activeProfile: AccountProfileEntity?,
@@ -123,6 +130,9 @@ fun VaultDashboardScreen(
     onBatchCreateClick: () -> Unit,
     onOpenUsLockInspector: () -> Unit,
     onOpenVpnManager: () -> Unit,
+    onOpenPremiumUpgrade: () -> Unit,
+    onOpenAdminPanel: () -> Unit,
+    onExportVault: () -> Unit,
     onTogglePin: (AccountProfileEntity) -> Unit,
     onEditProfile: (AccountProfileEntity) -> Unit,
     onClearSession: (AccountProfileEntity) -> Unit,
@@ -174,13 +184,35 @@ fun VaultDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Surface(
+                                onClick = onOpenPremiumUpgrade,
+                                shape = RoundedCornerShape(8.dp),
+                                color = (if (isPremium) EmeraldSession else AmberAccent).copy(alpha = 0.18f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    (if (isPremium) EmeraldSession else AmberAccent).copy(alpha = 0.6f)
+                                )
+                            ) {
+                                Text(
+                                    text = if (isPremium) "PRO" else "FREE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isPremium) EmeraldSession else AmberAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = stringResource(R.string.vault_subtitle),
+                            text = "@${username.ifBlank { "member" }} • ${defaultUsHub.city}, US",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -191,7 +223,36 @@ fun VaultDashboardScreen(
                     Spacer(Modifier.width(8.dp))
 
                     val isVpnOn = vpnState is VpnTunnelState.Connected || globalProxyAddress.isNotBlank()
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (isAdminUser) {
+                            Surface(
+                                onClick = onOpenAdminPanel,
+                                shape = RoundedCornerShape(50),
+                                color = AmberAccent.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.7f)),
+                                modifier = Modifier.testTag("dashboard_admin_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AdminPanelSettings,
+                                        contentDescription = "Panel Admin",
+                                        tint = AmberAccent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "ADMIN",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = AmberAccent,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
                         Surface(
                             onClick = onOpenVpnManager,
                             shape = RoundedCornerShape(50),
@@ -258,7 +319,7 @@ fun VaultDashboardScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AccountCircle,
-                                    contentDescription = "Akun Google & Cloud Sync",
+                                    contentDescription = "Menu Akun & Paket",
                                     tint = CobaltBright,
                                     modifier = Modifier.size(26.dp)
                                 )
@@ -271,8 +332,15 @@ fun VaultDashboardScreen(
                                     text = {
                                         Column {
                                             Text(
-                                                text = userEmail ?: "Akun Google Aktif",
+                                                text = "@${username.ifBlank { "member" }} (${if (isPremium) "PREMIUM" else "FREE"})",
                                                 style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = userEmail ?: "Akun Google Aktif",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -306,6 +374,51 @@ fun VaultDashboardScreen(
                                     },
                                     onClick = { showAccountMenu = false }
                                 )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (isPremium) "Status Paket Premium"
+                                            else "Upgrade Premium Rp 50.000",
+                                            color = AmberAccent
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Star, contentDescription = null, tint = AmberAccent)
+                                    },
+                                    onClick = {
+                                        showAccountMenu = false
+                                        onOpenPremiumUpgrade()
+                                    },
+                                    modifier = Modifier.testTag("menu_upgrade_premium")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (isPremium) "Ekspor Cadangan Akun"
+                                            else "Ekspor Cadangan Akun (PRO)"
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showAccountMenu = false
+                                        if (isPremium) onExportVault() else onOpenPremiumUpgrade()
+                                    }
+                                )
+                                if (isAdminUser) {
+                                    DropdownMenuItem(
+                                        text = { Text("Panel Admin & Payment Gateway", color = AmberAccent) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = AmberAccent)
+                                        },
+                                        onClick = {
+                                            showAccountMenu = false
+                                            onOpenAdminPanel()
+                                        }
+                                    )
+                                }
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -346,12 +459,58 @@ fun VaultDashboardScreen(
                     item(key = "hero_card") {
                         VaultHeroCard(
                             totalCount = totalCount,
+                            maxAccountQuota = maxAccountQuota,
+                            isPremium = isPremium,
                             defaultUsHub = defaultUsHub,
                             isMultiProfileSupported = isMultiProfileSupported,
                             onCreateSingleClick = onCreateSingleClick,
                             onBatchCreateClick = onBatchCreateClick,
                             onInspectLockClick = onOpenUsLockInspector
                         )
+                    }
+
+                    // Premium Upgrade Promo Banner for Free tier
+                    if (!isPremium) {
+                        item(key = "upgrade_banner") {
+                            Surface(
+                                onClick = onOpenPremiumUpgrade,
+                                shape = RoundedCornerShape(18.dp),
+                                color = AmberAccent.copy(alpha = 0.13f),
+                                border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.6f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("premium_upgrade_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = AmberAccent.copy(alpha = 0.22f),
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.Star, contentDescription = null, tint = AmberAccent)
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Upgrade Premium • Rp 50.000 Sekali Bayar",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = AmberAccent,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Buka 5.000 akun, Buat Massal, 5 Hub US, WireGuard VPN & Ekspor Backup.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.9f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Active session banner if minimized
@@ -467,6 +626,7 @@ fun VaultDashboardScreen(
                         item(key = "empty_state") {
                             EmptyVaultCard(
                                 hasSearch = searchQuery.isNotBlank() || platformFilter != "ALL",
+                                isPremium = isPremium,
                                 onCreateSingleClick = onCreateSingleClick,
                                 onBatchCreateClick = onBatchCreateClick
                             )
@@ -493,13 +653,16 @@ fun VaultDashboardScreen(
 @Composable
 private fun VaultHeroCard(
     totalCount: Int,
+    maxAccountQuota: Int,
+    isPremium: Boolean,
     defaultUsHub: UsHub,
     isMultiProfileSupported: Boolean,
     onCreateSingleClick: () -> Unit,
     onBatchCreateClick: () -> Unit,
     onInspectLockClick: () -> Unit
 ) {
-    val progress = (totalCount.toFloat() / AccountRepository.MAX_ACCOUNTS.toFloat()).coerceIn(0f, 1f)
+    val progress = (totalCount.toFloat() / maxAccountQuota.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val quotaLabel = if (isPremium) "5.000" else maxAccountQuota.toString()
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -539,12 +702,12 @@ private fun VaultHeroCard(
                 ) {
                     Column {
                         Text(
-                            text = stringResource(R.string.capacity_label),
+                            text = if (isPremium) "Paket Premium Lifetime" else "Paket Gratis (Maks 5 Akun)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = CobaltBright
+                            color = if (isPremium) EmeraldSession else AmberAccent
                         )
                         Text(
-                            text = "$totalCount / 5.000 Akun",
+                            text = "$totalCount / $quotaLabel Akun",
                             style = MaterialTheme.typography.headlineLarge,
                             color = Color.White,
                             fontFamily = MonoFontFamily
@@ -578,8 +741,8 @@ private fun VaultHeroCard(
                 }
 
                 LinearProgressIndicator(
-                    progress = { progress.coerceAtLeast(0.015f) },
-                    color = CobaltPrimary,
+                    progress = { progress.coerceAtLeast(0.02f) },
+                    color = if (isPremium) EmeraldSession else CobaltPrimary,
                     trackColor = VaultSurfaceElevated,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -588,7 +751,7 @@ private fun VaultHeroCard(
                 )
 
                 Text(
-                    text = "Lokasi APK & Browser: ${defaultUsHub.displayName} • ${defaultUsHub.utcLabel} • ${
+                    text = "Lokasi APK & Browser: ${defaultUsHub.displayName} • ${
                         if (isMultiProfileSupported) "Isolasi ProfileStore Aktif" else "Cookie Vault Aktif"
                     }",
                     style = MaterialTheme.typography.bodyMedium,
@@ -621,7 +784,7 @@ private fun VaultHeroCard(
                     ) {
                         Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.batch_create))
+                        Text(if (isPremium) stringResource(R.string.batch_create) else "Massal (PRO)")
                     }
                 }
             }
@@ -794,6 +957,7 @@ private fun AccountProfileCard(
 @Composable
 private fun EmptyVaultCard(
     hasSearch: Boolean,
+    isPremium: Boolean,
     onCreateSingleClick: () -> Unit,
     onBatchCreateClick: () -> Unit
 ) {
@@ -858,7 +1022,10 @@ private fun EmptyVaultCard(
                             .fillMaxWidth()
                             .testTag("empty_batch_create_button")
                     ) {
-                        Text(stringResource(R.string.create_10_accounts))
+                        Text(
+                            if (isPremium) "Buat 10 Akun Sekaligus"
+                            else stringResource(R.string.create_10_accounts)
+                        )
                     }
                 }
             }

@@ -78,6 +78,7 @@ fun VpnManagerSheet(
     vpnProfiles: List<VpnProfileEntity>,
     appOnlyScope: Boolean,
     globalProxyAddress: String,
+    isPremium: Boolean,
     ipTelemetry: IpTelemetryState,
     onToggleAppOnlyScope: (Boolean) -> Unit,
     onSaveVpnConfig: (name: String, usHub: UsHub, rawConfig: String) -> Unit,
@@ -85,6 +86,7 @@ fun VpnManagerSheet(
     onDisconnectVpn: () -> Unit,
     onDeleteVpnProfile: (VpnProfileEntity) -> Unit,
     onSaveGlobalProxy: (String) -> Unit,
+    onRequireUpgrade: () -> Unit,
     onCheckNetworkIp: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -156,6 +158,39 @@ fun VpnManagerSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            if (!isPremium) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = AmberAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, AmberAccent),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Fitur Premium (Rp 50.000 Sekali Bayar)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AmberAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Impor WireGuard VPN US & Proxy US Global terbuka untuk akun Premium. Anda tetap dapat mengecek IP jaringan di bawah.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White
+                        )
+                        Button(
+                            onClick = onRequireUpgrade,
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberAccent, contentColor = Color.Black),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Upgrade Premium Rp 50.000", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
 
@@ -296,18 +331,24 @@ fun VpnManagerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { confFileLauncher.launch(arrayOf("*/*")) },
+                    onClick = {
+                        if (isPremium) confFileLauncher.launch(arrayOf("*/*"))
+                        else onRequireUpgrade()
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("vpn_import_conf_button")
                 ) {
                     Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Impor .conf")
+                    Text(if (isPremium) "Impor .conf" else "Impor (PRO)")
                 }
 
                 Button(
-                    onClick = { showAddForm = !showAddForm },
+                    onClick = {
+                        if (isPremium) showAddForm = !showAddForm
+                        else onRequireUpgrade()
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary),
                     modifier = Modifier
                         .weight(1f)
@@ -315,7 +356,11 @@ fun VpnManagerSheet(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (showAddForm) "Tutup Form" else "Tempel Config")
+                    Text(
+                        if (!isPremium) "Config (PRO)"
+                        else if (showAddForm) "Tutup Form"
+                        else "Tempel Config"
+                    )
                 }
             }
 
@@ -479,10 +524,13 @@ fun VpnManagerSheet(
                         modifier = Modifier.weight(1f)
                     )
                     Button(
-                        onClick = { onSaveGlobalProxy(proxyInput) },
+                        onClick = {
+                            if (isPremium) onSaveGlobalProxy(proxyInput)
+                            else onRequireUpgrade()
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary)
                     ) {
-                        Text("Terapkan")
+                        Text(if (isPremium) "Terapkan" else "PRO")
                     }
                 }
             }

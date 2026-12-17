@@ -57,15 +57,22 @@ class AccountRepository(
         usernameHint: String,
         startUrl: String,
         usHub: UsHub,
-        proxyAddress: String = ""
+        proxyAddress: String = "",
+        maxAllowedAccounts: Int = MAX_ACCOUNTS
     ): Result<AccountProfileEntity> = withContext(Dispatchers.IO) {
+        val effectiveLimit = maxAllowedAccounts.coerceIn(1, MAX_ACCOUNTS)
         val currentCount = dao.getTotalCount()
-        if (currentCount >= MAX_ACCOUNTS) {
+        if (currentCount >= effectiveLimit) {
             return@withContext Result.failure(
-                IllegalStateException("Batas maksimal $MAX_ACCOUNTS akun telah tercapai.")
+                IllegalStateException("Batas paket saat ini ($effectiveLimit akun) telah tercapai.")
             )
         }
-        val nextSlot = findNextAvailableSlot()
+        val nextSlot = findNextAvailableSlot(effectiveLimit)
+        if (nextSlot > effectiveLimit) {
+            return@withContext Result.failure(
+                IllegalStateException("Slot #$nextSlot melebihi batas paket ($effectiveLimit akun).")
+            )
+        }
         val preset = PlatformPresets.forTag(platformTag)
         val resolvedUrl = if (startUrl.isBlank()) preset.defaultUrl else UsRegionLock.resolveNavigationUrl(startUrl)
         val cleanName = name.trim().ifEmpty { "${preset.tag} #$nextSlot" }
@@ -122,13 +129,15 @@ class AccountRepository(
         prefix: String,
         platformTag: String,
         startUrl: String,
-        usHub: UsHub
+        usHub: UsHub,
+        maxAllowedAccounts: Int = MAX_ACCOUNTS
     ): Result<List<AccountProfileEntity>> = withContext(Dispatchers.IO) {
+        val effectiveLimit = maxAllowedAccounts.coerceIn(1, MAX_ACCOUNTS)
         val currentCount = dao.getTotalCount()
-        val remaining = (MAX_ACCOUNTS - currentCount).coerceAtLeast(0)
+        val remaining = (effectiveLimit - currentCount).coerceAtLeast(0)
         if (remaining == 0) {
             return@withContext Result.failure(
-                IllegalStateException("Vault penuh ($MAX_ACCOUNTS / $MAX_ACCOUNTS akun).")
+                IllegalStateException("Kuota paket ($effectiveLimit akun) telah penuh.")
             )
         }
         val toCreate = count.coerceIn(1, remaining)
@@ -140,7 +149,7 @@ class AccountRepository(
 
         val entities = ArrayList<AccountProfileEntity>(toCreate)
         var candidateSlot = 1
-        while (entities.size < toCreate && candidateSlot <= MAX_ACCOUNTS) {
+        while (entities.size < toCreate && candidateSlot <= effectiveLimit) {
             if (!usedSlots.contains(candidateSlot)) {
                 usedSlots.add(candidateSlot)
                 entities.add(
@@ -168,13 +177,15 @@ class AccountRepository(
         prefix: String,
         platformTag: String,
         startUrl: String,
-        usHub: UsHub
+        usHub: UsHub,
+        maxAllowedAccounts: Int = MAX_ACCOUNTS
     ): Result<Int> = batchCreateAccountsAndReturn(
         count = count,
         prefix = prefix,
         platformTag = platformTag,
         startUrl = startUrl,
-        usHub = usHub
+        usHub = usHub,
+        maxAllowedAccounts = maxAllowedAccounts
     ).map { it.size }
 
     suspend fun updateProfile(profile: AccountProfileEntity) = withContext(Dispatchers.IO) {
@@ -224,9 +235,9 @@ class AccountRepository(
         }
     }
 
-    private suspend fun findNextAvailableSlot(): Int {
+    private suspend fun findNextAvailableSlot(effectiveLimit: Int = MAX_ACCOUNTS): Int {
         val used = dao.getUsedSlotNumbers().toHashSet()
-        for (slot in 1..MAX_ACCOUNTS) {
+        for (slot in 1..effectiveLimit) {
             if (!used.contains(slot)) return slot
         }
         return (dao.getMaxSlotNumber() ?: 0) + 1

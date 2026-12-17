@@ -103,4 +103,42 @@ class ExampleRobolectricTest {
         val invalid = vpnManager.parseAndValidateConfig("not a valid wireguard config")
         assertTrue(invalid.isFailure)
     }
+
+    @Test
+    fun `free tier enforces 5 account limit and device security hashing works`() = runTest {
+        val freeBatch = repository.batchCreateAccounts(
+            count = 10,
+            prefix = "Free",
+            platformTag = "Muse AI",
+            startUrl = "https://muse.ai",
+            usHub = UsHub.NEW_YORK,
+            maxAllowedAccounts = com.example.data.PlanTier.FREE.maxAccounts
+        )
+        assertTrue(freeBatch.isSuccess)
+        assertEquals(5, freeBatch.getOrNull())
+
+        val overflow = repository.createAccount(
+            name = "Account 6",
+            platformTag = "Muse AI",
+            usernameHint = "",
+            startUrl = "https://muse.ai",
+            usHub = UsHub.NEW_YORK,
+            maxAllowedAccounts = com.example.data.PlanTier.FREE.maxAccounts
+        )
+        assertTrue(overflow.isFailure)
+
+        val deviceHash = com.example.data.DeviceSecurityUtil.getDeviceHash(context)
+        assertEquals(64, deviceHash.length)
+        assertTrue(deviceHash.matches(Regex("^[a-f0-9]{64}$")))
+
+        val salt = com.example.data.DeviceSecurityUtil.generateSalt()
+        val hash = com.example.data.DeviceSecurityUtil.sha256WithSalt(salt, "adminPass123")
+        assertTrue(
+            com.example.data.DeviceSecurityUtil.constantTimeEquals(
+                hash,
+                com.example.data.DeviceSecurityUtil.sha256WithSalt(salt, "adminPass123")
+            )
+        )
+        assertTrue(com.example.data.DeviceSecurityUtil.isValidUsername("yunobi_admin"))
+    }
 }

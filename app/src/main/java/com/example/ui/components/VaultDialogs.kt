@@ -83,6 +83,9 @@ import com.example.uslock.UsRegionLock
 fun CreateAccountDialog(
     defaultUsHub: UsHub,
     remainingSlots: Int,
+    maxAccountQuota: Int,
+    isPremium: Boolean,
+    onRequireUpgrade: () -> Unit,
     onDismiss: () -> Unit,
     onCreate: (
         name: String,
@@ -98,7 +101,7 @@ fun CreateAccountDialog(
     var name by remember { mutableStateOf("") }
     var usernameHint by remember { mutableStateOf("") }
     var startUrl by remember { mutableStateOf(PlatformPresets.all.first().defaultUrl) }
-    var selectedHub by remember { mutableStateOf(defaultUsHub) }
+    var selectedHub by remember { mutableStateOf(if (isPremium) defaultUsHub else UsHub.NEW_YORK) }
     var proxyAddress by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -118,9 +121,9 @@ fun CreateAccountDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Sisa kuota vault: $remainingSlots dari ${AccountRepository.MAX_ACCOUNTS} akun",
+                    text = "Sisa kuota vault: $remainingSlots dari $maxAccountQuota akun",
                     style = MaterialTheme.typography.labelMedium,
-                    color = EmeraldSession
+                    color = if (remainingSlots > 0) EmeraldSession else AmberAccent
                 )
 
                 Text("Platform", style = MaterialTheme.typography.labelLarge)
@@ -169,7 +172,7 @@ fun CreateAccountDialog(
                 )
 
                 Text(
-                    text = "Kota Lokasi Amerika (US Only 🔒)",
+                    text = if (isPremium) "Kota Lokasi Amerika (US Only 🔒)" else "Kota Lokasi Amerika (Free: New York • Kota lain PRO)",
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -177,22 +180,39 @@ fun CreateAccountDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     UsHub.entries.forEach { hub ->
+                        val unlocked = isPremium || hub == UsHub.NEW_YORK
                         FilterChip(
                             selected = selectedHub == hub,
-                            onClick = { selectedHub = hub },
-                            label = { Text("${hub.city}, ${hub.stateCode}") }
+                            onClick = {
+                                if (unlocked) selectedHub = hub else onRequireUpgrade()
+                            },
+                            label = {
+                                Text(
+                                    if (unlocked) "${hub.city}, ${hub.stateCode}"
+                                    else "${hub.city} (PRO)"
+                                )
+                            }
                         )
                     }
                 }
 
-                OutlinedTextField(
-                    value = proxyAddress,
-                    onValueChange = { proxyAddress = it },
-                    label = { Text("Proxy US Opsional (host:port)") },
-                    placeholder = { Text("192.0.2.10:8080 (kosongkan jika langsung)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (isPremium) {
+                    OutlinedTextField(
+                        value = proxyAddress,
+                        onValueChange = { proxyAddress = it },
+                        label = { Text("Proxy US Opsional (host:port)") },
+                        placeholder = { Text("192.0.2.10:8080 (kosongkan jika langsung)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onRequireUpgrade,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Proxy US Khusus Akun & 5 Hub Kota (Premium)")
+                    }
+                }
             }
         },
         confirmButton = {
@@ -379,6 +399,8 @@ fun BatchCreateDialog(
 @Composable
 fun EditAccountDialog(
     profile: AccountProfileEntity,
+    isPremium: Boolean,
+    onRequireUpgrade: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (name: String, hint: String, hub: UsHub, proxy: String) -> Unit
 ) {
@@ -419,21 +441,36 @@ fun EditAccountDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     UsHub.entries.forEach { item ->
+                        val unlocked = isPremium || item == UsHub.NEW_YORK
                         FilterChip(
                             selected = hub == item,
-                            onClick = { hub = item },
-                            label = { Text("${item.city}, ${item.stateCode}") }
+                            onClick = { if (unlocked) hub = item else onRequireUpgrade() },
+                            label = {
+                                Text(
+                                    if (unlocked) "${item.city}, ${item.stateCode}"
+                                    else "${item.city} (PRO)"
+                                )
+                            }
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = proxy,
-                    onValueChange = { proxy = it },
-                    label = { Text("Proxy US Khusus Akun Ini (host:port)") },
-                    placeholder = { Text("Kosongkan untuk koneksi langsung") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (isPremium) {
+                    OutlinedTextField(
+                        value = proxy,
+                        onValueChange = { proxy = it },
+                        label = { Text("Proxy US Khusus Akun Ini (host:port)") },
+                        placeholder = { Text("Kosongkan untuk koneksi langsung") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onRequireUpgrade,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Proxy US Khusus Akun (Khusus Premium)")
+                    }
+                }
             }
         },
         confirmButton = {
@@ -454,6 +491,7 @@ fun EditAccountDialog(
 fun QuickAccountSwitcherSheet(
     profiles: List<AccountProfileEntity>,
     activeProfileId: Long?,
+    maxAccountQuota: Int,
     onSelectProfile: (AccountProfileEntity) -> Unit,
     onCreateNew: () -> Unit,
     onDismiss: () -> Unit
@@ -497,7 +535,7 @@ fun QuickAccountSwitcherSheet(
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "${profiles.size} dari ${AccountRepository.MAX_ACCOUNTS} akun tersimpan tanpa logout",
+                        text = "${profiles.size} dari $maxAccountQuota akun tersimpan tanpa logout",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -605,8 +643,10 @@ fun QuickAccountSwitcherSheet(
 fun UsLockInspectorSheet(
     activeHub: UsHub,
     isMultiProfileSupported: Boolean,
+    isPremium: Boolean,
     ipTelemetry: IpTelemetryState,
     onSelectUsHub: (UsHub) -> Unit,
+    onRequireUpgrade: () -> Unit,
     onCheckNetworkIp: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -676,7 +716,8 @@ fun UsLockInspectorSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Pilih Hub Kota di Amerika Serikat (Non-US Diblokir)",
+                    text = if (isPremium) "Pilih Hub Kota di Amerika Serikat (Non-US Diblokir)"
+                    else "Hub Kota US (Free: New York • Kota lain PRO)",
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -684,10 +725,16 @@ fun UsLockInspectorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     UsHub.entries.forEach { hub ->
+                        val unlocked = isPremium || hub == UsHub.NEW_YORK
                         FilterChip(
                             selected = activeHub == hub,
-                            onClick = { onSelectUsHub(hub) },
-                            label = { Text("${hub.city}, ${hub.stateCode}") },
+                            onClick = { if (unlocked) onSelectUsHub(hub) else onRequireUpgrade() },
+                            label = {
+                                Text(
+                                    if (unlocked) "${hub.city}, ${hub.stateCode}"
+                                    else "${hub.city} (PRO)"
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = CobaltPrimary.copy(alpha = 0.25f),
                                 selectedLabelColor = Color.White

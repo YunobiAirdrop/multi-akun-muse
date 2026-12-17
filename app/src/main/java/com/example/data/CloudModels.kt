@@ -9,6 +9,171 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
+enum class PlanTier(
+    val id: String,
+    val displayName: String,
+    val maxAccounts: Int
+) {
+    FREE("FREE", "Gratis (Maks 5 Akun)", 5),
+    PREMIUM("PREMIUM", "Premium Lifetime (5.000 Akun)", 5000);
+
+    companion object {
+        const val PREMIUM_PRICE_IDR: Long = 50_000L
+
+        fun fromId(id: String?): PlanTier =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: FREE
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class UserVaultProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val username: String = "",
+    val email: String = "",
+    val planTier: String = PlanTier.FREE.id,
+    val deviceHash: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val tier: PlanTier
+        get() = PlanTier.fromId(planTier)
+
+    val isPremium: Boolean
+        get() = tier == PlanTier.PREMIUM
+
+    companion object {
+        fun createPayload(
+            userId: String,
+            username: String,
+            email: String,
+            deviceHash: String
+        ): Map<String, Any> = mapOf(
+            "userId" to userId,
+            "username" to username.trim().take(32),
+            "email" to email.trim().take(160),
+            "planTier" to PlanTier.FREE.id,
+            "deviceHash" to deviceHash.lowercase(),
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class DeviceLock(
+    @DocumentId val id: String = "",
+    val ownerUid: String = "",
+    val deviceHash: String = "",
+    val ownerUsername: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    companion object {
+        fun createPayload(
+            ownerUid: String,
+            deviceHash: String,
+            ownerUsername: String
+        ): Map<String, Any> = mapOf(
+            "ownerUid" to ownerUid,
+            "deviceHash" to deviceHash.lowercase(),
+            "ownerUsername" to ownerUsername.trim().take(32),
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class PaymentOrder(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val username: String = "",
+    val email: String = "",
+    val planTier: String = PlanTier.PREMIUM.id,
+    val amountIdr: Long = PlanTier.PREMIUM_PRICE_IDR,
+    val gatewayProvider: String = "Manual / QRIS",
+    val referenceCode: String = "",
+    val paymentNote: String = "",
+    val status: String = "PENDING",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    companion object {
+        fun createPayload(
+            userId: String,
+            username: String,
+            email: String,
+            gatewayProvider: String,
+            referenceCode: String,
+            paymentNote: String
+        ): Map<String, Any> = mapOf(
+            "userId" to userId,
+            "username" to username.trim().take(32),
+            "email" to email.trim().take(160),
+            "planTier" to PlanTier.PREMIUM.id,
+            "amountIdr" to PlanTier.PREMIUM_PRICE_IDR,
+            "gatewayProvider" to gatewayProvider.trim().ifEmpty { "Manual / QRIS" }.take(40),
+            "referenceCode" to referenceCode.trim().take(64),
+            "paymentNote" to paymentNote.trim().take(300),
+            "status" to "PENDING",
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class StorePublicConfig(
+    @DocumentId val id: String = "",
+    val gatewayProvider: String = "QRIS / Transfer",
+    val clientKey: String = "",
+    val checkoutUrl: String = "",
+    val qrisOrBankInfo: String = "Hubungi Admin untuk detail pembayaran Rp 50.000",
+    val premiumPriceIdr: Long = PlanTier.PREMIUM_PRICE_IDR,
+    val gatewayEnabled: Boolean = false,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toPayload(): Map<String, Any> = mapOf(
+        "gatewayProvider" to gatewayProvider.trim().ifEmpty { "QRIS / Transfer" }.take(40),
+        "clientKey" to clientKey.trim().take(256),
+        "checkoutUrl" to checkoutUrl.trim().take(512),
+        "qrisOrBankInfo" to qrisOrBankInfo.trim().take(500),
+        "premiumPriceIdr" to premiumPriceIdr.coerceIn(1000L, 10_000_000L),
+        "gatewayEnabled" to gatewayEnabled,
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+}
+
+@Keep
+@IgnoreExtraProperties
+data class AdminGatewayConfig(
+    @DocumentId val id: String = "",
+    val adminUsername: String = "yunobi",
+    val passcodeSalt: String = "",
+    val passcodeHash: String = "",
+    val gatewayProvider: String = "Midtrans / Tripay / Xendit",
+    val apiEndpointUrl: String = "",
+    val merchantId: String = "",
+    val gatewayApiToken: String = "",
+    val webhookVerifyUrl: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toPayload(): Map<String, Any> = mapOf(
+        "adminUsername" to adminUsername.trim().ifEmpty { "yunobi" }.take(32),
+        "passcodeSalt" to passcodeSalt,
+        "passcodeHash" to passcodeHash,
+        "gatewayProvider" to gatewayProvider.trim().ifEmpty { "Midtrans" }.take(40),
+        "apiEndpointUrl" to apiEndpointUrl.trim().take(512),
+        "merchantId" to merchantId.trim().take(128),
+        "gatewayApiToken" to gatewayApiToken.trim().take(512),
+        "webhookVerifyUrl" to webhookVerifyUrl.trim().take(512),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+}
+
 @Keep
 @IgnoreExtraProperties
 data class CloudAccountProfile(
