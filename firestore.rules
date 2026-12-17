@@ -1,0 +1,124 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unspecified paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidAccountProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.slotNumber is int && data.slotNumber >= 1 && data.slotNumber <= 5000 &&
+             data.profileKey is string && data.profileKey.size() >= 1 && data.profileKey.size() <= 64 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.platformTag is string && data.platformTag.size() >= 1 && data.platformTag.size() <= 40 &&
+             data.usernameHint is string && data.usernameHint.size() <= 160 &&
+             data.accentColorHex is int &&
+             data.lastUrl is string && data.lastUrl.size() >= 1 && data.lastUrl.size() <= 1024 &&
+             data.lastTitle is string && data.lastTitle.size() <= 200 &&
+             data.pinned is bool &&
+             data.desktopMode is bool &&
+             data.usHubId in ['ny', 'la', 'chi', 'mia', 'dal'] &&
+             data.proxyAddress is string && data.proxyAddress.size() <= 200 &&
+             data.hasActiveSession is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVpnConfig(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.usHubId in ['ny', 'la', 'chi', 'mia', 'dal'] &&
+             data.endpointHost is string && data.endpointHost.size() <= 200 &&
+             data.wireGuardConfig is string && data.wireGuardConfig.size() >= 1 && data.wireGuardConfig.size() <= 8192 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/accounts/{accountId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(accountId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(accountId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'slotNumber', 'profileKey', 'name', 'platformTag',
+                         'usernameHint', 'accentColorHex', 'lastUrl', 'lastTitle',
+                         'pinned', 'desktopMode', 'usHubId', 'proxyAddress',
+                         'hasActiveSession', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'slotNumber', 'profileKey', 'name', 'platformTag',
+                         'usernameHint', 'accentColorHex', 'lastUrl', 'lastTitle',
+                         'pinned', 'desktopMode', 'usHubId', 'proxyAddress',
+                         'hasActiveSession', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAccountProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(accountId) &&
+                       isValidAccountProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().slotNumber == existing().slotNumber &&
+                       incoming().profileKey == existing().profileKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'platformTag', 'usernameHint', 'accentColorHex',
+                         'lastUrl', 'lastTitle', 'pinned', 'desktopMode',
+                         'usHubId', 'proxyAddress', 'hasActiveSession', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(accountId);
+    }
+
+    match /users/{userId}/vpn_configs/{configId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(configId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(configId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'usHubId', 'endpointHost',
+                         'wireGuardConfig', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'usHubId', 'endpointHost',
+                         'wireGuardConfig', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidVpnConfig(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(configId) &&
+                       isValidVpnConfig(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'usHubId', 'endpointHost', 'wireGuardConfig', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(configId);
+    }
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "CloudAccountProfile": {
+      "title": "CloudAccountProfile",
+      "description": "An isolated US-locked multi-account browser profile synced per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "slotNumber": {
+          "type": "integer",
+          "description": "Unique account slot number between 1 and 5000."
+        },
+        "profileKey": {
+          "type": "string",
+          "description": "Deterministic WebView ProfileStore key for local session isolation."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display label of the account profile."
+        },
+        "platformTag": {
+          "type": "string",
+          "description": "Target platform preset tag (e.g., Muse AI, Meta AI, Facebook)."
+        },
+        "usernameHint": {
+          "type": "string",
+          "description": "Optional email or handle hint for this account."
+        },
+        "accentColorHex": {
+          "type": "integer",
+          "description": "ARGB accent color integer for UI badge."
+        },
+        "lastUrl": {
+          "type": "string",
+          "description": "Last visited URL in this isolated browser session."
+        },
+        "lastTitle": {
+          "type": "string",
+          "description": "Last visited page title."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether this profile is pinned to the top of the vault."
+        },
+        "desktopMode": {
+          "type": "boolean",
+          "description": "Whether desktop US user-agent mode is enabled."
+        },
+        "usHubId": {
+          "type": "string",
+          "description": "Locked United States regional hub identifier (ny, la, chi, mia, dal)."
+        },
+        "proxyAddress": {
+          "type": "string",
+          "description": "Optional US HTTP/SOCKS proxy host:port override."
+        },
+        "hasActiveSession": {
+          "type": "boolean",
+          "description": "Whether an active session has been opened on this device."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "slotNumber",
+        "profileKey",
+        "name",
+        "platformTag",
+        "usernameHint",
+        "accentColorHex",
+        "lastUrl",
+        "lastTitle",
+        "pinned",
+        "desktopMode",
+        "usHubId",
+        "proxyAddress",
+        "hasActiveSession",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudVpnConfig": {
+      "title": "CloudVpnConfig",
+      "description": "User-saved WireGuard US VPN tunnel profile configuration.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this VPN configuration."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the WireGuard US tunnel."
+        },
+        "usHubId": {
+          "type": "string",
+          "description": "United States hub identifier."
+        },
+        "endpointHost": {
+          "type": "string",
+          "description": "Parsed WireGuard peer endpoint host:port."
+        },
+        "wireGuardConfig": {
+          "type": "string",
+          "description": "Full WireGuard configuration text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "usHubId",
+        "endpointHost",
+        "wireGuardConfig",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/CloudAccountProfile"
+      },
+      "description": "User-owned isolated browser account profiles (up to 5,000 slots per user)."
+    },
+    "/users/{userId}/vpn_configs/{configId}": {
+      "schema": {
+        "$ref": "#/entities/CloudVpnConfig"
+      },
+      "description": "User-owned WireGuard US VPN configurations."
+    }
+  }
+}

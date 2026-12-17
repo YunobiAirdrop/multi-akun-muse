@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">USVault</string>
+    <string name="vault_subtitle">Multi-Akun Browser • Lokasi Amerika Only</string>
+    <string name="us_lock_badge">US-ONLY LOCK</string>
+    <string name="us_lock_banner_title">Lokasi APK &amp; Browser Terkunci ke Amerika Serikat</string>
+    <string name="us_lock_banner_desc">Locale en-US, Timezone US, GPS US &amp; Header terkunci permanen. Tidak dapat dipindah ke negara lain.</string>
+    <string name="capacity_label">Kapasitas Sesi Terisolasi</string>
+    <string name="search_accounts_hint">Cari nama, slot #1–5000, atau tag platform…</string>
+    <string name="add_account">Tambah Akun</string>
+    <string name="batch_create">Buat Massal</string>
+    <string name="open_browser">Buka Browser</string>
+    <string name="active_session">Sesi Aktif</string>
+    <string name="no_accounts_title">Belum Ada Akun di Vault</string>
+    <string name="no_accounts_desc">Buat hingga 5.000 profil akun Facebook, Instagram, Google, atau web lain dengan sesi terpisah tanpa perlu logout.</string>
+    <string name="create_first_account">Buat Akun Pertama</string>
+    <string name="create_10_accounts">Buat 10 Akun Sekaligus</string>
+    <string name="us_lock_inspector_title">Kunci Lokasi Amerika (US Only)</string>
+    <string name="browser_url_hint">Masukkan URL atau cari di Google US…</string>
+    <string name="switch_account">Ganti Akun</string>
+    <string name="desktop_mode">Mode Desktop</string>
+    <string name="clear_session">Reset Sesi Akun Ini</string>
+    <string name="delete_account">Hapus Akun</string>
+    <string name="cancel">Batal</string>
+    <string name="save">Simpan</string>
+    <string name="create">Buat</string>
+    <string name="auth_title">Masuk untuk Sinkronisasi Vault</string>
+    <string name="auth_subtitle">Amankan dan sinkronkan hingga 5.000 profil browser US &amp; konfigurasi WireGuard VPN ke akun Google Anda.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out_google">Keluar Akun Google</string>
+</resources>

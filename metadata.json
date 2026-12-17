@@ -1,0 +1,6 @@
+{
+  "name": "USVault",
+  "description": "Isolated multi-account browser supporting up to 5,000 independent sessions locked strictly to United States region settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
