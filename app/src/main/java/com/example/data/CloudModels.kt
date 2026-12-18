@@ -213,6 +213,11 @@ data class CloudAccountProfile(
             proxyAddress = proxyAddress,
             hasActiveSession = existingLocal?.hasActiveSession ?: hasActiveSession,
             fallbackCookiesJson = existingLocal?.fallbackCookiesJson ?: "",
+            vmId = existingLocal?.vmId ?: "",
+            weeklyUsagePercent = existingLocal?.weeklyUsagePercent ?: 0,
+            extraTokensLabel = existingLocal?.extraTokensLabel ?: "",
+            autoApprove = existingLocal?.autoApprove ?: true,
+            lastQuotaCheckedAt = existingLocal?.lastQuotaCheckedAt ?: 0L,
             createdAt = createdAt?.toDate()?.time ?: existingLocal?.createdAt ?: System.currentTimeMillis(),
             lastOpenedAt = existingLocal?.lastOpenedAt ?: (updatedAt?.toDate()?.time ?: 0L)
         )

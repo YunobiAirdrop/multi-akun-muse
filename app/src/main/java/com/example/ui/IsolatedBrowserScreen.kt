@@ -53,7 +53,9 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VpnKey
+import com.example.browser.MuseAutomationBridge
 import com.example.vpn.VpnTunnelState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -118,11 +120,16 @@ fun IsolatedBrowserScreen(
     vpnState: VpnTunnelState,
     globalProxyAddress: String,
     statusMessage: String?,
+    pendingAutoFillScript: String?,
+    onConsumeAutoFillScript: () -> Unit,
     onClearStatusMessage: () -> Unit,
     onBackToVault: () -> Unit,
     onOpenAccountSwitcher: () -> Unit,
     onOpenUsLockInspector: () -> Unit,
     onOpenVpnManager: () -> Unit,
+    onOpenKontrolHp: () -> Unit,
+    onToggleAutoApprove: () -> Unit,
+    onQuotaDetected: (vmId: String, weeklyPercent: Int) -> Unit,
     onNavigationChanged: (profileId: Long, url: String, title: String) -> Unit,
     onSaveFallbackCookies: (profileId: Long, cookiesJson: String) -> Unit,
     onToggleDesktopMode: () -> Unit,
@@ -156,6 +163,14 @@ fun IsolatedBrowserScreen(
         if (!statusMessage.isNullOrBlank()) {
             snackbarHostState.showSnackbar(statusMessage)
             onClearStatusMessage()
+        }
+    }
+
+    LaunchedEffect(pendingAutoFillScript) {
+        val script = pendingAutoFillScript
+        if (!script.isNullOrBlank()) {
+            webViewRef?.evaluateJavascript(script, null)
+            onConsumeAutoFillScript()
         }
     }
 
@@ -445,6 +460,31 @@ fun IsolatedBrowserScreen(
                                         onOpenVpnManager()
                                     }
                                 )
+                                DropdownMenuItem(
+                                    text = { Text("Kontrol HP • Smart Auto-Fill") },
+                                    leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, tint = CobaltBright) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenKontrolHp()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Cek Kuota & VM ID Halaman Ini") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        webViewRef?.evaluateJavascript(MuseAutomationBridge.buildInspectDomStateScript()) { raw ->
+                                            val snap = MuseAutomationBridge.parseDomSnapshot(raw)
+                                            onQuotaDetected(snap.vmId, snap.weeklyPercent ?: profile.weeklyUsagePercent)
+                                        }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Auto-Approve Akun: ${if (profile.autoApprove) "ON" else "OFF"}") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleAutoApprove()
+                                    }
+                                )
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = {
@@ -579,6 +619,17 @@ fun IsolatedBrowserScreen(
                                 color = Color.White
                             )
                         }
+                    }
+
+                    IconButton(
+                        onClick = onOpenKontrolHp,
+                        modifier = Modifier.testTag("browser_kontrol_hp_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.TouchApp,
+                            contentDescription = "Kontrol HP Auto-Fill",
+                            tint = Color(0xFF8B5CF6)
+                        )
                     }
 
                     IconButton(

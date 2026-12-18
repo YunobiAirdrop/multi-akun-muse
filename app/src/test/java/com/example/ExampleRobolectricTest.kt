@@ -141,4 +141,42 @@ class ExampleRobolectricTest {
         )
         assertTrue(com.example.data.DeviceSecurityUtil.isValidUsername("yunobi_admin"))
     }
+
+    @Test
+    fun `command center dao orders agents by priority and bridge parses dom snapshots`() = runTest {
+        val dao = db.commandCenterDao()
+        dao.insertAgents(
+            listOf(
+                com.example.data.AgentProfileEntity(
+                    name = "Muse2",
+                    roleBadge = "writer",
+                    customTaskInstruction = "Tulis draf akhir saja",
+                    priorityOrder = 2,
+                    strictMentionOnly = true
+                ),
+                com.example.data.AgentProfileEntity(
+                    name = "Muse1",
+                    roleBadge = "riset",
+                    customTaskInstruction = "Riset poin utama saja",
+                    priorityOrder = 1,
+                    strictMentionOnly = false
+                )
+            )
+        )
+        val ordered = dao.getAgentsOnce()
+        assertEquals(listOf("Muse1", "Muse2"), ordered.map { it.name })
+        assertEquals("Riset poin utama saja", ordered.first().customTaskInstruction)
+
+        val chatReady = com.example.browser.MuseAutomationBridge.parseDomSnapshot(
+            """{"stage":"CHAT_READY","url":"https://muse.ai/chat","vmId":"86c1f742-1111-4444-8888-abcdef123456","weeklyPercent":26,"snippet":"Used 26% Weekly"}"""
+        )
+        assertEquals(com.example.browser.MuseDomStage.CHAT_READY, chatReady.stage)
+        assertEquals("86c1f742-1111-4444-8888-abcdef123456", chatReady.vmId)
+        assertEquals(26, chatReady.weeklyPercent)
+
+        val captcha = com.example.browser.MuseAutomationBridge.parseDomSnapshot(
+            """{"stage":"HUMAN_CHECK_NEEDED","url":"https://muse.ai","vmId":"","weeklyPercent":-1,"snippet":"verify you are human"}"""
+        )
+        assertEquals(com.example.browser.MuseDomStage.HUMAN_CHECK_NEEDED, captcha.stage)
+    }
 }

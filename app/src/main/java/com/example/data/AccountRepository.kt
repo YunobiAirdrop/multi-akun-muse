@@ -58,7 +58,8 @@ class AccountRepository(
         startUrl: String,
         usHub: UsHub,
         proxyAddress: String = "",
-        maxAllowedAccounts: Int = MAX_ACCOUNTS
+        maxAllowedAccounts: Int = MAX_ACCOUNTS,
+        customColorHex: Long? = null
     ): Result<AccountProfileEntity> = withContext(Dispatchers.IO) {
         val effectiveLimit = maxAllowedAccounts.coerceIn(1, MAX_ACCOUNTS)
         val currentCount = dao.getTotalCount()
@@ -82,7 +83,7 @@ class AccountRepository(
             name = cleanName,
             platformTag = preset.tag,
             usernameHint = usernameHint.trim(),
-            accentColorHex = preset.accentColorHex,
+            accentColorHex = customColorHex ?: preset.accentColorHex,
             lastUrl = resolvedUrl,
             lastTitle = preset.tag,
             usHubId = usHub.id,
@@ -233,6 +234,25 @@ class AccountRepository(
         withContext(Dispatchers.IO) {
             dao.deleteAll()
         }
+    }
+
+    suspend fun updateVmQuotaInfo(
+        id: Long,
+        vmId: String,
+        weeklyPercent: Int,
+        extraTokensLabel: String
+    ) = withContext(Dispatchers.IO) {
+        dao.updateVmQuotaInfo(
+            id = id,
+            vmId = vmId.trim(),
+            weeklyPercent = weeklyPercent.coerceIn(0, 100),
+            extraTokensLabel = extraTokensLabel.trim(),
+            checkedAt = System.currentTimeMillis()
+        )
+    }
+
+    suspend fun updateAutoApprove(id: Long, autoApprove: Boolean) = withContext(Dispatchers.IO) {
+        dao.updateAutoApprove(id, autoApprove)
     }
 
     private suspend fun findNextAvailableSlot(effectiveLimit: Int = MAX_ACCOUNTS): Int {

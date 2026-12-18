@@ -137,15 +137,16 @@ fun PremiumUpgradeSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Keuntungan Paket Premium Rp $formattedPrice",
+                        text = "Gratis vs Premium Rp $formattedPrice (Sekali Bayar)",
                         style = MaterialTheme.typography.titleMedium,
                         color = AmberAccent
                     )
-                    PremiumPerkRow("Multi-Akun Unlimited hingga 5.000 profil (Gratis hanya 5)")
-                    PremiumPerkRow("Generator Buat Massal otomatis 10–1.000 akun sekaligus")
-                    PremiumPerkRow("Buka seluruh 5 Hub Kota Amerika (NY, LA, Chicago, Miami, Dallas)")
-                    PremiumPerkRow("VPN WireGuard US Built-In & Proxy khusus per akun")
-                    PremiumPerkRow("Mode Desktop Browser US + Ekspor Cadangan Daftar Akun")
+                    PremiumPerkRow("Multi-Akun Browser Terisolasi hingga 5.000 profil (Gratis 5 akun)")
+                    PremiumPerkRow("Grup Komando AI Muse Unlimited & Anti-Tabrakan Berurutan")
+                    PremiumPerkRow("Koneksi API Eksternal (OpenAI / DeepSeek / OpenRouter)")
+                    PremiumPerkRow("Tugas Berantai (@Akun1 -> @Akun2) & Broadcast serentak")
+                    PremiumPerkRow("Kontrol HP Smart Auto-Fill 1-Ketuk (Gmail, Sandi RAM, OTP, Tgl Lahir)")
+                    PremiumPerkRow("Buat Massal 10–1.000 akun + 5 Hub Kota US + WireGuard VPN Built-In")
                 }
             }
 

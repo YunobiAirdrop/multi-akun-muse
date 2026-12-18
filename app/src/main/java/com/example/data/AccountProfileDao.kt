@@ -70,6 +70,18 @@ interface AccountProfileDao {
     @Query("UPDATE account_profiles SET fallbackCookiesJson = :cookiesJson, hasActiveSession = :hasSession WHERE id = :id")
     suspend fun updateFallbackCookies(id: Long, cookiesJson: String, hasSession: Boolean)
 
+    @Query("UPDATE account_profiles SET vmId = :vmId, weeklyUsagePercent = :weeklyPercent, extraTokensLabel = :extraTokensLabel, lastQuotaCheckedAt = :checkedAt, hasActiveSession = 1 WHERE id = :id")
+    suspend fun updateVmQuotaInfo(
+        id: Long,
+        vmId: String,
+        weeklyPercent: Int,
+        extraTokensLabel: String,
+        checkedAt: Long
+    )
+
+    @Query("UPDATE account_profiles SET autoApprove = :autoApprove WHERE id = :id")
+    suspend fun updateAutoApprove(id: Long, autoApprove: Boolean)
+
     @Query("DELETE FROM account_profiles WHERE id = :id")
     suspend fun deleteById(id: Long)
 
