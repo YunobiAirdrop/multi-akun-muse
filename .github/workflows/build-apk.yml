@@ -57,9 +57,17 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          echo "=== Files check ==="
+          echo "=== Files & OAuth SHA-1 check ==="
           [ -f app/google-services.json ] && echo "google-services.json: OK" || echo "google-services.json: MISSING (add app/google-services.json or GOOGLE_SERVICES_JSON secret)"
-          [ -f debug.keystore ] && echo "debug.keystore: OK" || echo "debug.keystore: MISSING"
+          if [ -f debug.keystore ]; then
+            echo "debug.keystore: OK"
+            keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -E "SHA1:|SHA256:" || true
+          else
+            echo "debug.keystore: MISSING"
+          fi
+          if [ -f app/google-services.json ]; then
+            grep -E '"project_id"|"package_name"|"certificate_hash"' app/google-services.json || true
+          fi
           set -o pipefail
           if [ -f ./gradlew ]; then
             chmod +x gradlew
