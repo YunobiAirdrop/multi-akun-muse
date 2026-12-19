@@ -11,6 +11,8 @@ import com.example.uslock.UsRegionLock
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -44,7 +46,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun `us lock enforces US locale and US-only hubs`() {
-        assertEquals("USVault", context.getString(R.string.app_name))
+        assertEquals("Multi Akun", context.getString(R.string.app_name))
         UsRegionLock.enforceAppUsEnvironment(UsHub.NEW_YORK)
         assertEquals(Locale.US, Locale.getDefault())
         assertEquals("America/New_York", TimeZone.getDefault().id)
@@ -178,5 +180,71 @@ class ExampleRobolectricTest {
             """{"stage":"HUMAN_CHECK_NEEDED","url":"https://muse.ai","vmId":"","weeklyPercent":-1,"snippet":"verify you are human"}"""
         )
         assertEquals(com.example.browser.MuseDomStage.HUMAN_CHECK_NEEDED, captcha.stage)
+
+        val landing = com.example.browser.MuseAutomationBridge.parseDomSnapshot(
+            "\"{\\\"stage\\\":\\\"LANDING_CHOICE\\\",\\\"url\\\":\\\"https://muse.ai/?aymh_complete=1\\\",\\\"vmId\\\":\\\"\\\",\\\"weeklyPercent\\\":-1,\\\"errorText\\\":\\\"\\\",\\\"profileFillState\\\":\\\"\\\",\\\"snippet\\\":\\\"Create new account\\\"}\""
+        )
+        assertEquals(com.example.browser.MuseDomStage.LANDING_CHOICE, landing.stage)
+        assertEquals("https://muse.ai/?aymh_complete=1", landing.url)
+
+        val profileNeedDob = com.example.browser.MuseAutomationBridge.parseDomSnapshot(
+            """{"stage":"PROFILE_STEP","url":"https://muse.ai/?aymh_complete=1","vmId":"","weeklyPercent":-1,"errorText":"","profileFillState":"NEED_DOB_MANUAL","snippet":"Finish creating your account"}"""
+        )
+        assertEquals(com.example.browser.MuseDomStage.PROFILE_STEP, profileNeedDob.stage)
+        assertEquals("NEED_DOB_MANUAL", profileNeedDob.profileFillState)
+
+        val otpErr = com.example.browser.MuseAutomationBridge.parseDomSnapshot(
+            """{"stage":"OTP_STEP","url":"https://muse.ai/?aymh_complete=1","vmId":"","weeklyPercent":-1,"errorText":"Invalid code. Please try again.","profileFillState":"","snippet":"Enter your code to sign up"}"""
+        )
+        assertEquals(com.example.browser.MuseDomStage.OTP_STEP, otpErr.stage)
+        assertEquals("Invalid code. Please try again.", otpErr.errorText)
+
+        assertNotNull(com.example.vpn.NetworkIpTelemetry.parseProxy("socks5://1.2.3.4:1080"))
+        assertNotNull(com.example.vpn.NetworkIpTelemetry.parseProxy("1.2.3.4:8080"))
+        assertNull(com.example.vpn.NetworkIpTelemetry.parseProxy("invalid-proxy-without-port"))
+
+        val ipinfo = com.example.vpn.NetworkIpTelemetry.parseProviderResponse(
+            "ipinfo.io",
+            """{"ip":"104.28.1.1","city":"New York","country":"US","org":"AS13335 Cloudflare"}"""
+        )
+        assertNotNull(ipinfo)
+        assertEquals("US", ipinfo!!.countryCode)
+        assertEquals("New York", ipinfo.city)
+
+        val freeIp = com.example.vpn.NetworkIpTelemetry.parseProviderResponse(
+            "freeipapi.com",
+            """{"ipAddress":"182.1.2.3","cityName":"Jakarta","countryName":"Indonesia","countryCode":"ID"}"""
+        )
+        assertNotNull(freeIp)
+        assertEquals("ID", freeIp!!.countryCode)
+    }
+
+    @Test
+    fun tempMail_extractsOtpStripsHtmlAndParsesHydra() {
+        val domains = com.example.tempmail.TempMailApiClient.parseDomainsJson(
+            """{"hydra:member":[{"domain":"indigomail.net","isActive":true,"isPrivate":false},{"domain":"closed.net","isActive":false,"isPrivate":false}]}"""
+        )
+        assertEquals(listOf("indigomail.net"), domains)
+
+        val msgs = com.example.tempmail.TempMailApiClient.parseMessagesListJson(
+            """{"hydra:member":[{"id":"m1","from":{"name":"Meta","address":"no-reply@meta.com"},"subject":"482913 is your verification code","intro":"Enter 482913 to finish signing up in 2026.","seen":false,"createdAt":"2026-12-18T10:00:00+00:00"}]}"""
+        )
+        assertEquals(1, msgs.size)
+        assertEquals("482913", msgs[0].detectedOtp)
+
+        val detail = com.example.tempmail.TempMailApiClient.parseMessageDetailJson(
+            """{"id":"m2","from":{"name":"Muse AI","address":"auth@muse.ai"},"subject":"Confirm your email","text":"","html":["<div>Your code is <b>739204</b>.<script>alert(1)</script></div>"]}"""
+        )
+        assertEquals("739204", detail.detectedOtp)
+        assertEquals("Your code is 739204 .", detail.textBody.replace("  ", " "))
+        assertEquals(false, detail.textBody.contains("alert(1)"))
+
+        assertEquals(
+            "654321",
+            com.example.tempmail.TempMailApiClient.extractOtpCode(
+                "Welcome 2026",
+                "Use security code: 654321 to verify your account."
+            )
+        )
     }
 }

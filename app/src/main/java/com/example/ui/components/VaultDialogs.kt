@@ -172,7 +172,7 @@ fun CreateAccountDialog(
                 )
 
                 Text(
-                    text = if (isPremium) "Kota Lokasi Amerika (US Only 🔒)" else "Kota Lokasi Amerika (Free: New York • Kota lain PRO)",
+                    text = "Kota Lokasi Amerika (US Only • 5 Hub Gratis)",
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -180,39 +180,22 @@ fun CreateAccountDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     UsHub.entries.forEach { hub ->
-                        val unlocked = isPremium || hub == UsHub.NEW_YORK
                         FilterChip(
                             selected = selectedHub == hub,
-                            onClick = {
-                                if (unlocked) selectedHub = hub else onRequireUpgrade()
-                            },
-                            label = {
-                                Text(
-                                    if (unlocked) "${hub.city}, ${hub.stateCode}"
-                                    else "${hub.city} (PRO)"
-                                )
-                            }
+                            onClick = { selectedHub = hub },
+                            label = { Text("${hub.city}, ${hub.stateCode}") }
                         )
                     }
                 }
 
-                if (isPremium) {
-                    OutlinedTextField(
-                        value = proxyAddress,
-                        onValueChange = { proxyAddress = it },
-                        label = { Text("Proxy US Opsional (host:port)") },
-                        placeholder = { Text("192.0.2.10:8080 (kosongkan jika langsung)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    OutlinedButton(
-                        onClick = onRequireUpgrade,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Proxy US Khusus Akun & 5 Hub Kota (Premium)")
-                    }
-                }
+                OutlinedTextField(
+                    value = proxyAddress,
+                    onValueChange = { proxyAddress = it },
+                    label = { Text("Proxy US Opsional (host:port)") },
+                    placeholder = { Text("socks5://us-ip:1080 (kosongkan jika langsung)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -435,42 +418,27 @@ fun EditAccountDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Lokasi US (Amerika Only 🔒)", style = MaterialTheme.typography.labelLarge)
+                Text("Lokasi US (Amerika Only • 5 Hub Gratis)", style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     UsHub.entries.forEach { item ->
-                        val unlocked = isPremium || item == UsHub.NEW_YORK
                         FilterChip(
                             selected = hub == item,
-                            onClick = { if (unlocked) hub = item else onRequireUpgrade() },
-                            label = {
-                                Text(
-                                    if (unlocked) "${item.city}, ${item.stateCode}"
-                                    else "${item.city} (PRO)"
-                                )
-                            }
+                            onClick = { hub = item },
+                            label = { Text("${item.city}, ${item.stateCode}") }
                         )
                     }
                 }
-                if (isPremium) {
-                    OutlinedTextField(
-                        value = proxy,
-                        onValueChange = { proxy = it },
-                        label = { Text("Proxy US Khusus Akun Ini (host:port)") },
-                        placeholder = { Text("Kosongkan untuk koneksi langsung") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    OutlinedButton(
-                        onClick = onRequireUpgrade,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Proxy US Khusus Akun (Khusus Premium)")
-                    }
-                }
+                OutlinedTextField(
+                    value = proxy,
+                    onValueChange = { proxy = it },
+                    label = { Text("Proxy US Khusus Akun Ini (host:port)") },
+                    placeholder = { Text("Kosongkan untuk koneksi langsung") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -716,8 +684,7 @@ fun UsLockInspectorSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = if (isPremium) "Pilih Hub Kota di Amerika Serikat (Non-US Diblokir)"
-                    else "Hub Kota US (Free: New York • Kota lain PRO)",
+                    text = "Pilih Hub Kota di Amerika Serikat (Non-US Diblokir)",
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -725,16 +692,10 @@ fun UsLockInspectorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     UsHub.entries.forEach { hub ->
-                        val unlocked = isPremium || hub == UsHub.NEW_YORK
                         FilterChip(
                             selected = activeHub == hub,
-                            onClick = { if (unlocked) onSelectUsHub(hub) else onRequireUpgrade() },
-                            label = {
-                                Text(
-                                    if (unlocked) "${hub.city}, ${hub.stateCode}"
-                                    else "${hub.city} (PRO)"
-                                )
-                            },
+                            onClick = { onSelectUsHub(hub) },
+                            label = { Text("${hub.city}, ${hub.stateCode}") },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = CobaltPrimary.copy(alpha = 0.25f),
                                 selectedLabelColor = Color.White
@@ -752,7 +713,7 @@ fun UsLockInspectorSheet(
                     style = MaterialTheme.typography.labelLarge
                 )
                 Text(
-                    text = "Browser dan APK sudah terkunci penuh ke Amerika (Locale, Timezone, GPS, Header). Untuk alamat IP publik Amerika, gunakan koneksi VPN US atau isi Proxy US di pengaturan akun.",
+                    text = "Kunci US hanya mengunci lingkungan browser (Locale en-US, Timezone, GPS, Header) — tidak mengubah alamat IP publik. Agar IP terbaca Amerika Serikat (bukan Indonesia), hubungkan config WireGuard US (.conf) atau isi Proxy US asli.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -763,7 +724,7 @@ fun UsLockInspectorSheet(
                 ) {
                     Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Cek IP & Lokasi Jaringan Sekarang")
+                    Text("Cek IP & Lokasi Jaringan Asli")
                 }
 
                 when (ipTelemetry) {
@@ -801,9 +762,16 @@ fun UsLockInspectorSheet(
                                     text = "Lokasi IP: ${ipTelemetry.city}, ${ipTelemetry.country} (${ipTelemetry.countryCode})",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
+                                if (ipTelemetry.isp.isNotBlank()) {
+                                    Text(
+                                        text = ipTelemetry.isp,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 if (!isUsIp) {
                                     Text(
-                                        text = "Catatan: IP jaringan Anda bukan US. Lingkungan browser tetap terkunci US, namun situs yang memeriksa IP tetap melihat ${ipTelemetry.countryCode} kecuali memakai Proxy US.",
+                                        text = "IP asli Anda masih ${ipTelemetry.countryCode} (${ipTelemetry.country}). Browser tetap terkunci Locale/Timezone/GPS US, namun situs yang cek IP tetap melihat ${ipTelemetry.countryCode} sampai VPN US / Proxy US asli aktif.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = AmberAccent
                                     )
@@ -812,11 +780,19 @@ fun UsLockInspectorSheet(
                         }
                     }
                     is IpTelemetryState.Error -> {
-                        Text(
-                            text = ipTelemetry.message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = UsCrimson
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = UsCrimson.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, UsCrimson.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = ipTelemetry.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
                     }
                 }
             }

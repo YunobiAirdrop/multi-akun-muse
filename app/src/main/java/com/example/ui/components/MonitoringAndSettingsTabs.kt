@@ -120,7 +120,7 @@ fun MonitoringTab(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("USAGE • ${selectedAgent?.name ?: "SAKEN"}", style = MaterialTheme.typography.labelMedium, color = CobaltBright)
+                    Text("USAGE • ${selectedAgent?.name ?: "Belum ada Agent"}", style = MaterialTheme.typography.labelMedium, color = CobaltBright)
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -237,12 +237,17 @@ fun MonitoringTab(
                         val ipBadge = when (ipTelemetry) {
                             is IpTelemetryState.Loaded -> "${ipTelemetry.city}, ${ipTelemetry.countryCode}"
                             IpTelemetryState.Loading -> "Mengecek…"
-                            is IpTelemetryState.Error -> "Offline"
-                            IpTelemetryState.Idle -> "US-Lock"
+                            is IpTelemetryState.Error -> "Gagal Cek"
+                            IpTelemetryState.Idle -> "Belum dicek"
+                        }
+                        val ipColor = when (ipTelemetry) {
+                            is IpTelemetryState.Loaded -> if (ipTelemetry.countryCode.equals("US", true)) EmeraldSession else AmberAccent
+                            is IpTelemetryState.Error -> UsCrimson
+                            else -> CobaltBright
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Jaringan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(ipBadge, style = MaterialTheme.typography.labelSmall, color = CobaltBright)
+                            Text("IP Publik", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ipBadge, style = MaterialTheme.typography.labelSmall, color = ipColor)
                         }
                     }
                 }
@@ -310,7 +315,7 @@ fun MonitoringTab(
                         OutlinedButton(onClick = onCheckNetworkIp, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Cek IP US")
+                            Text("Cek IP Asli")
                         }
                     }
 
@@ -373,16 +378,16 @@ fun SettingsTab(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isPremium) "USVault PRO Lifetime (@$username)" else "Paket Gratis (@$username)",
+                            text = if (isPremium) "Multi Akun PRO Lifetime (@$username)" else "Paket Gratis (@$username)",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (isPremium) {
-                                "5.000 Akun • Multi-Akun AI Anti-Tabrakan • API Eksternal • WireGuard VPN US"
+                                "Kuota 5.000 Akun • Buat Massal • Semua Fitur Gratis Terbuka"
                             } else {
-                                "Ketuk untuk Upgrade Rp 50.000 Sekali Bayar"
+                                "Maks. 5 Akun • Semua Fitur Lain Gratis • Ketuk untuk Upgrade 5.000 Akun"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isPremium) EmeraldSession else AmberAccent

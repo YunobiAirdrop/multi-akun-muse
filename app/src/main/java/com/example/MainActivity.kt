@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,8 +90,10 @@ import com.example.ui.components.PremiumUpgradeSheet
 import com.example.ui.components.QuickAccountSwitcherSheet
 import com.example.ui.components.QuickControlDrawerSheet
 import com.example.ui.components.TasksAndReportsSheet
+import com.example.ui.components.TempMailSheet
 import com.example.ui.components.UsLockInspectorSheet
 import com.example.ui.components.VpnManagerSheet
+import com.example.tempmail.TempMailManager
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CobaltPrimary
@@ -169,6 +172,7 @@ private fun AuthenticatedVaultApp(
                 val localDb = AppDatabase.getInstance(app)
                 val sessionManager = ProfileSessionManager(app)
                 val vpnManager = WireGuardVpnManager(app)
+                val tempMailManager = TempMailManager(app)
                 val preferences = VaultPreferences(app)
                 val accountRepo = AccountRepository(localDb.accountProfileDao(), sessionManager)
                 val cloudRepo = CloudVaultRepository(firestore)
@@ -183,6 +187,7 @@ private fun AuthenticatedVaultApp(
                     commandCenterDao = localDb.commandCenterDao(),
                     vpnManager = vpnManager,
                     sessionManager = sessionManager,
+                    tempMailManager = tempMailManager,
                     preferences = preferences
                 )
             }
@@ -241,11 +246,15 @@ private fun AuthenticatedVaultApp(
     val autoFillName by vm.transientAutoFillName.collectAsStateWithLifecycle()
     val autoFillDob by vm.transientAutoFillDob.collectAsStateWithLifecycle()
 
+    val tempMailUnreadCount by vm.tempMailManager.unreadCount.collectAsStateWithLifecycle()
+
     var currentTab by remember { mutableStateOf(DashboardTab.HOME) }
     var pendingAutoFillScript by remember { mutableStateOf<String?>(null) }
 
     var showCreationChoiceSheet by remember { mutableStateOf(false) }
     var showMuseOtpWizard by remember { mutableStateOf(false) }
+    var museWizardInitialEmail by remember { mutableStateOf("") }
+    var showTempMailSheet by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showBatchDialog by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<AccountProfileEntity?>(null) }
@@ -372,16 +381,15 @@ private fun AuthenticatedVaultApp(
                     onOpenUsLockInspector = { showUsLockInspector = true },
                     onOpenVpnManager = { showVpnManager = true },
                     onOpenKontrolHp = { showKontrolHpSheet = true },
+                    onOpenTempMail = { showTempMailSheet = true },
+                    tempMailUnreadCount = tempMailUnreadCount,
                     onToggleAutoApprove = { vm.toggleProfileAutoApprove(curProfile) },
                     onQuotaDetected = { vmId, weekly ->
                         vm.updateProfileVmAndQuota(curProfile.id, vmId, weekly, "Browser Check")
                     },
                     onNavigationChanged = vm::updateNavigationState,
                     onSaveFallbackCookies = vm::saveFallbackCookies,
-                    onToggleDesktopMode = {
-                        if (!isPremium) showPremiumUpgrade = true
-                        else vm.toggleDesktopMode(curProfile)
-                    },
+                    onToggleDesktopMode = { vm.toggleDesktopMode(curProfile) },
                     onEditProfile = { editingProfile = curProfile },
                     onClearSession = { vm.clearProfileSession(curProfile) }
                 )
@@ -427,18 +435,14 @@ private fun AuthenticatedVaultApp(
                     onBatchCreateClick = handleBatchClick,
                     onOpenImportBackup = { showImportBackupDialog = true },
                     onExportVault = {
-                        if (!isPremium) {
-                            showPremiumUpgrade = true
-                        } else {
-                            val exportText = vm.buildVaultExportText()
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "USVault Account Backup")
-                                putExtra(Intent.EXTRA_TEXT, exportText)
-                            }
-                            runCatching {
-                                context.startActivity(Intent.createChooser(sendIntent, "Ekspor Cadangan Akun USVault"))
-                            }
+                        val exportText = vm.buildVaultExportText()
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Multi Akun Account Backup")
+                            putExtra(Intent.EXTRA_TEXT, exportText)
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(sendIntent, "Ekspor Cadangan Akun Multi Akun"))
                         }
                     },
                     onOpenQuickDrawer = { showQuickDrawer = true },
@@ -448,6 +452,8 @@ private fun AuthenticatedVaultApp(
                     onOpenHistory = { showHistorySheet = true },
                     onOpenBroadcast = { showBroadcastSheet = true },
                     onOpenTasks = { showTasksSheet = true },
+                    onOpenTempMail = { showTempMailSheet = true },
+                    tempMailUnreadCount = tempMailUnreadCount,
                     onSendGroupMessage = vm::sendGroupChatMessage,
                     onSyncQuota = vm::syncAllAgentsQuota,
                     onCheckNetworkIp = vm::checkPublicIpTelemetry,
@@ -538,6 +544,24 @@ private fun AuthenticatedVaultApp(
                                 }
                             }
                         }
+                        Surface(
+                            onClick = {
+                                showCreationChoiceSheet = false
+                                showTempMailSheet = true
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = EmeraldSession.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, EmeraldSession.copy(alpha = 0.65f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Default.Email, contentDescription = null, tint = EmeraldSession, modifier = Modifier.size(26.dp))
+                                Column {
+                                    Text("Temp Mail + Auto-OTP (Gratis)", style = MaterialTheme.typography.titleSmall, color = EmeraldSession, fontWeight = FontWeight.Bold)
+                                    Text("Buat email sementara & terima notifikasi OTP langsung di dalam APK.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -548,6 +572,9 @@ private fun AuthenticatedVaultApp(
                     isPremium = isPremium,
                     remainingSlots = remainingSlots,
                     sessionManager = vm.sessionManager,
+                    tempMailManager = vm.tempMailManager,
+                    initialEmail = museWizardInitialEmail,
+                    onOpenTempMail = { showTempMailSheet = true },
                     onCreateIsolatedProfile = { name, platform, email, url, hub, colorHex ->
                         vm.createAccountDirect(
                             name = name,
@@ -561,8 +588,31 @@ private fun AuthenticatedVaultApp(
                     onUpdateVmQuota = { profileId, vmId, pct, label ->
                         vm.updateProfileVmAndQuota(profileId, vmId, pct, label)
                     },
+                    onSaveFallbackCookies = vm::saveFallbackCookies,
                     onOpenAccountInBrowser = vm::openProfileInBrowser,
-                    onDismiss = { showMuseOtpWizard = false }
+                    onDismiss = {
+                        showMuseOtpWizard = false
+                        museWizardInitialEmail = ""
+                    }
+                )
+            }
+
+            if (showTempMailSheet) {
+                TempMailSheet(
+                    tempMailManager = vm.tempMailManager,
+                    hasActiveBrowser = isBrowserOpen && activeProfile != null,
+                    onInjectOtpToBrowser = if (isBrowserOpen && activeProfile != null) {
+                        { otp ->
+                            pendingAutoFillScript = MuseAutomationBridge.buildFillOtpAndSubmitScript(otp)
+                        }
+                    } else null,
+                    onUseForMuseSignup = { addr ->
+                        ensureHasSlotOrUpgrade {
+                            museWizardInitialEmail = addr
+                            showMuseOtpWizard = true
+                        }
+                    },
+                    onDismiss = { showTempMailSheet = false }
                 )
             }
 

@@ -135,7 +135,7 @@ fun AuthScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_us_vault_hero_1797522148650),
-                            contentDescription = "USVault Cloud Sync Security",
+                            contentDescription = "Multi Akun Cloud Sync Security",
                             contentScale = ContentScale.Crop,
                             alpha = 0.45f,
                             modifier = Modifier.fillMaxSize()
@@ -324,7 +324,7 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = if (isCheckingAutoSignIn) "Memeriksa sesi Google…" else "Masuk ke USVault…",
+                                    text = if (isCheckingAutoSignIn) "Memeriksa sesi Google…" else "Masuk ke Multi Akun…",
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             } else {

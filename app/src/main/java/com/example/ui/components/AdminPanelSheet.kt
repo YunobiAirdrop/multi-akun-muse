@@ -145,7 +145,7 @@ fun AdminPanelSheet(
                         }
                     }
                     Column {
-                        Text("Panel Admin USVault", style = MaterialTheme.typography.titleLarge)
+                        Text("Panel Admin Multi Akun", style = MaterialTheme.typography.titleLarge)
                         Text(
                             text = if (isFirstSetup) "Setup Keamanan Pertama Kali"
                             else if (isUnlocked) "Terbuka • @${adminConfig?.adminUsername ?: "yunobi"}"

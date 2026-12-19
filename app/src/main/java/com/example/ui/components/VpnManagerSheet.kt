@@ -92,6 +92,7 @@ fun VpnManagerSheet(
 ) {
     val context = LocalContext.current
     var showAddForm by remember { mutableStateOf(false) }
+    var showVpnBookHelper by remember { mutableStateOf(false) }
     var configName by remember { mutableStateOf("US WireGuard 01") }
     var selectedHub by remember { mutableStateOf(UsHub.NEW_YORK) }
     var rawConfigText by remember { mutableStateOf("") }
@@ -161,37 +162,18 @@ fun VpnManagerSheet(
                 }
             }
 
-            if (!isPremium) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = AmberAccent.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, AmberAccent),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Fitur Premium (Rp 50.000 Sekali Bayar)",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = AmberAccent,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Impor WireGuard VPN US & Proxy US Global terbuka untuk akun Premium. Anda tetap dapat mengecek IP jaringan di bawah.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White
-                        )
-                        Button(
-                            onClick = onRequireUpgrade,
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberAccent, contentColor = Color.Black),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Upgrade Premium Rp 50.000", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldSession.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, EmeraldSession.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Impor WireGuard VPN & Proxy US GRATIS untuk semua akun. Batas paket Gratis hanya pada kuota pembuatan akun (maks. 5 akun).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = EmeraldSession,
+                    modifier = Modifier.padding(12.dp)
+                )
             }
 
             // Live Tunnel Status Card
@@ -219,11 +201,12 @@ fun VpnManagerSheet(
                     when (vpnState) {
                         VpnTunnelState.Disconnected -> {
                             Text(
-                                text = "Status VPN: Tidak Terhubung",
-                                style = MaterialTheme.typography.titleMedium
+                                text = "Status VPN: OFF (Belum Terhubung)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = AmberAccent
                             )
                             Text(
-                                text = "Impor file .conf WireGuard US atau tempel konfigurasi di bawah lalu ketuk Hubungkan.",
+                                text = "Multi Akun tidak menyertakan server VPN bawaan. Selama belum ada file .conf WireGuard US atau Proxy US yang terhubung, IP publik Anda tetap memakai jaringan asli (mis. Indonesia). Impor .conf WireGuard US milik Anda lalu ketuk Hubungkan.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -259,7 +242,7 @@ fun VpnManagerSheet(
                                     )
                                     Text(
                                         text = "RX ${formatTrafficBytes(vpnState.rxBytes)} • TX ${formatTrafficBytes(vpnState.txBytes)} • ${
-                                            if (vpnState.appOnlyScope) "USVault Saja" else "Seluruh HP"
+                                            if (vpnState.appOnlyScope) "Multi Akun Saja" else "Seluruh HP"
                                         }",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -308,11 +291,11 @@ fun VpnManagerSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Tunnel Khusus Aplikasi USVault",
+                            text = "Tunnel Khusus Aplikasi Multi Akun",
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(
-                            text = "Hanya browser USVault yang lewat VPN (aplikasi lain tetap normal)",
+                            text = "Hanya browser Multi Akun yang lewat VPN (aplikasi lain tetap normal)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -325,30 +308,37 @@ fun VpnManagerSheet(
                 }
             }
 
+            // Built-in VPNBook US auto-import helper (no signup, auto-catches .conf download)
+            Button(
+                onClick = { showVpnBookHelper = true },
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSession, contentColor = Color.Black),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("vpn_open_vpnbook_button")
+            ) {
+                Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Ambil WireGuard US Gratis (6 Provider)", fontWeight = FontWeight.Bold)
+            }
+
             // Import / Add Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = {
-                        if (isPremium) confFileLauncher.launch(arrayOf("*/*"))
-                        else onRequireUpgrade()
-                    },
+                    onClick = { confFileLauncher.launch(arrayOf("*/*")) },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("vpn_import_conf_button")
                 ) {
                     Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (isPremium) "Impor .conf" else "Impor (PRO)")
+                    Text("Impor .conf")
                 }
 
                 Button(
-                    onClick = {
-                        if (isPremium) showAddForm = !showAddForm
-                        else onRequireUpgrade()
-                    },
+                    onClick = { showAddForm = !showAddForm },
                     colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary),
                     modifier = Modifier
                         .weight(1f)
@@ -356,11 +346,7 @@ fun VpnManagerSheet(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (!isPremium) "Config (PRO)"
-                        else if (showAddForm) "Tutup Form"
-                        else "Tempel Config"
-                    )
+                    Text(if (showAddForm) "Tutup Form" else "Tempel Config")
                 }
             }
 
@@ -524,13 +510,10 @@ fun VpnManagerSheet(
                         modifier = Modifier.weight(1f)
                     )
                     Button(
-                        onClick = {
-                            if (isPremium) onSaveGlobalProxy(proxyInput)
-                            else onRequireUpgrade()
-                        },
+                        onClick = { onSaveGlobalProxy(proxyInput) },
                         colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary)
                     ) {
-                        Text(if (isPremium) "Terapkan" else "PRO")
+                        Text("Terapkan")
                     }
                 }
             }
@@ -573,11 +556,18 @@ fun VpnManagerSheet(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontFamily = MonoFontFamily
                             )
+                            if (ipTelemetry.isp.isNotBlank()) {
+                                Text(
+                                    text = ipTelemetry.isp,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Text(
                                 text = if (isUs) {
-                                    "Siap untuk daftar Muse AI / Meta AI dari lokasi Amerika Serikat."
+                                    "Siap! IP publik terdeteksi dari Amerika Serikat."
                                 } else {
-                                    "IP belum terdeteksi di US (${ipTelemetry.countryCode}). Hubungkan config WireGuard US atau masukkan Proxy US di atas."
+                                    "IP masih di ${ipTelemetry.countryCode} (${ipTelemetry.country}). Untuk IP US, hubungkan server WireGuard US (.conf) atau masukkan Proxy US asli di atas."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (isUs) EmeraldSession else AmberAccent
@@ -586,10 +576,32 @@ fun VpnManagerSheet(
                     }
                 }
                 is IpTelemetryState.Error -> {
-                    Text(ipTelemetry.message, style = MaterialTheme.typography.bodyMedium, color = UsCrimson)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = UsCrimson.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, UsCrimson.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = ipTelemetry.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFCA5A5),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (showVpnBookHelper) {
+        VpnConfigBrowserSheet(
+            onConfigImported = { providerLabel, rawConf ->
+                onSaveVpnConfig(providerLabel, UsHub.NEW_YORK, rawConf)
+                showVpnBookHelper = false
+            },
+            onDismiss = { showVpnBookHelper = false }
+        )
     }
 }
 

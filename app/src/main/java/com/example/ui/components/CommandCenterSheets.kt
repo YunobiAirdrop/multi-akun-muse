@@ -141,7 +141,7 @@ fun QuickControlDrawerSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = (primaryAgent?.name ?: "SA").take(2).uppercase(),
+                                text = (primaryAgent?.name ?: "AI").take(2).uppercase(),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
@@ -150,12 +150,12 @@ fun QuickControlDrawerSheet(
                     }
                     Column {
                         Text(
-                            text = primaryAgent?.name ?: "SAKEN",
+                            text = primaryAgent?.name ?: "Belum ada Agent",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SmallBadge(primaryAgent?.roleBadge ?: "mandor", CobaltBright)
+                            SmallBadge(primaryAgent?.roleBadge ?: "muse-ai", CobaltBright)
                             SmallBadge("AKTIF", EmeraldSession)
                         }
                     }
@@ -414,14 +414,10 @@ fun ConnectAgentSheet(
                 FilterChip(
                     selected = providerType == AgentProviderType.OPENAI_COMPATIBLE,
                     onClick = {
-                        if (!isPremium) {
-                            onRequireUpgrade()
-                        } else {
-                            providerType = AgentProviderType.OPENAI_COMPATIBLE
-                            modelId = "gpt-4o-mini"
-                        }
+                        providerType = AgentProviderType.OPENAI_COMPATIBLE
+                        modelId = "gpt-4o-mini"
                     },
-                    label = { Text(if (isPremium) "OpenAI-Compatible API" else "API Eksternal (PRO)") }
+                    label = { Text("OpenAI-Compatible API") }
                 )
             }
 
@@ -524,18 +520,14 @@ fun ConnectAgentSheet(
             Button(
                 enabled = name.isNotBlank() && (providerType == AgentProviderType.GEMINI_BUILTIN || (endpointUrl.startsWith("https://") && apiKey.isNotBlank())),
                 onClick = {
-                    if (!isPremium && existingAgents.isNotEmpty()) {
-                        onRequireUpgrade()
-                    } else {
-                        onConnectAgent(name, roleBadge, providerType, modelId, endpointUrl, apiKey, persona, selectedColor)
-                        onDismiss()
-                    }
+                    onConnectAgent(name, roleBadge, providerType, modelId, endpointUrl, apiKey, persona, selectedColor)
+                    onDismiss()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldSession, contentColor = Color.Black),
                 modifier = Modifier.fillMaxWidth().testTag("save_connect_agent_button")
             ) {
                 Text(
-                    text = if (!isPremium && existingAgents.isNotEmpty()) "Upgrade PRO untuk Tambah Agent" else "Hubungkan Agent Sekarang",
+                    text = "Hubungkan Agent Sekarang",
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -582,22 +574,17 @@ fun BroadcastPromptSheet(
                 modifier = Modifier.fillMaxWidth().testTag("broadcast_prompt_input")
             )
             Button(
-                enabled = !isPremium || prompt.isNotBlank(),
+                enabled = prompt.isNotBlank(),
                 onClick = {
-                    if (!isPremium) {
-                        onDismiss()
-                        onRequireUpgrade()
-                    } else {
-                        onSendBroadcast(prompt)
-                        onDismiss()
-                    }
+                    onSendBroadcast(prompt)
+                    onDismiss()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary),
                 modifier = Modifier.fillMaxWidth().testTag("send_broadcast_button")
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (isPremium) "Kirim Broadcast Sekarang" else "Broadcast (Khusus Premium Rp 50k)")
+                Text("Kirim Broadcast Sekarang")
             }
         }
     }
@@ -633,7 +620,7 @@ fun TasksAndReportsSheet(
         ) {
             Text("Tugas Berantai & Laporan", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text(
-                text = "Rangkai tugas berurutan antar Agent (misal: SAKEN buat draf -> Sakura edit & laporkan ke BOS).",
+                text = "Rangkai tugas berurutan antar Agent (misal: Akun 1 buat draf -> Akun 2 edit & laporkan ke BOS).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -673,23 +660,18 @@ fun TasksAndReportsSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
-                        enabled = !isPremium || (selectedOrder.isNotEmpty() && prompt.isNotBlank()),
+                        enabled = selectedOrder.isNotEmpty() && prompt.isNotBlank(),
                         onClick = {
-                            if (!isPremium) {
-                                onDismiss()
-                                onRequireUpgrade()
-                            } else {
-                                onStartChainTask(prompt.take(60), selectedOrder.toList(), prompt)
-                                prompt = ""
-                                selectedOrder.clear()
-                                onDismiss()
-                            }
+                            onStartChainTask(prompt.take(60), selectedOrder.toList(), prompt)
+                            prompt = ""
+                            selectedOrder.clear()
+                            onDismiss()
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isPremium) "Jalankan Rantai Tugas" else "Tugas Berantai (PRO)")
+                        Text("Jalankan Rantai Tugas")
                     }
                 }
             }
@@ -926,21 +908,16 @@ fun KontrolHpAutoFillSheet(
             if (hasActiveBrowser && onInjectIntoActiveBrowser != null) {
                 Button(
                     onClick = {
-                        if (!isPremium) {
-                            onDismiss()
-                            onRequireUpgrade()
-                        } else {
-                            onUpdateFields(localEmail, localPass, localOtp, localName, localDob)
-                            onInjectIntoActiveBrowser()
-                            onDismiss()
-                        }
+                        onUpdateFields(localEmail, localPass, localOtp, localName, localDob)
+                        onInjectIntoActiveBrowser()
+                        onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CobaltPrimary),
                     modifier = Modifier.fillMaxWidth().testTag("kontrol_hp_inject_button")
                 ) {
                     Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isPremium) "Isi Otomatis ke Halaman Browser Aktif" else "Auto-Fill Kontrol HP (PRO)")
+                    Text("Isi Otomatis ke Halaman Browser Aktif")
                 }
             } else {
                 Button(
@@ -977,7 +954,7 @@ fun ImportBackupDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Tempel teks hasil Ekspor Cadangan USVault untuk memulihkan slot akun Anda.",
+                    text = "Tempel teks hasil Ekspor Cadangan Multi Akun untuk memulihkan slot akun Anda.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

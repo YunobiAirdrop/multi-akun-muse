@@ -143,6 +143,8 @@ fun VaultDashboardScreen(
     onOpenHistory: () -> Unit,
     onOpenBroadcast: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenTempMail: () -> Unit = {},
+    tempMailUnreadCount: Int = 0,
     onSendGroupMessage: (String) -> Unit,
     onSyncQuota: () -> Unit,
     onCheckNetworkIp: () -> Unit,
@@ -383,6 +385,8 @@ fun VaultDashboardScreen(
                             onOpenSettings = { onSelectTab(DashboardTab.SETTINGS) },
                             onOpenBroadcast = onOpenBroadcast,
                             onOpenTasks = onOpenTasks,
+                            onOpenTempMail = onOpenTempMail,
+                            tempMailUnreadCount = tempMailUnreadCount,
                             onOpenPremiumUpgrade = onOpenPremiumUpgrade
                         )
 

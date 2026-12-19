@@ -2,8 +2,10 @@ package com.example.vpn
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.example.data.VpnProfileEntity
 import com.wireguard.android.backend.Backend
+import com.wireguard.android.backend.BackendException
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -61,16 +63,32 @@ class WireGuardVpnManager(private val appContext: Context) {
     fun prepareVpnPermissionIntent(): Intent? {
         return try {
             GoBackend.VpnService.prepare(appContext)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.e("WireGuardVPN", "prepareVpnPermissionIntent failed", t)
+            _state.value = VpnTunnelState.Error(
+                "Sistem VPN Android tidak tersedia di perangkat ini: ${t.localizedMessage ?: t.javaClass.simpleName}"
+            )
             null
         }
     }
 
     fun parseAndValidateConfig(rawConfig: String): Result<ConfigSummary> {
+        val cleaned = rawConfig.trim()
+        if (cleaned.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Isi config WireGuard tidak boleh kosong."))
+        }
+        if (!cleaned.contains("[Interface]", ignoreCase = true) || !cleaned.contains("[Peer]", ignoreCase = true)) {
+            return Result.failure(
+                IllegalArgumentException("Config WireGuard wajib memiliki bagian [Interface] dan [Peer].")
+            )
+        }
         return try {
-            val parsed = Config.parse(BufferedReader(StringReader(rawConfig.trim())))
+            val parsed = Config.parse(BufferedReader(StringReader(cleaned)))
             val endpoints = parsed.peers.mapNotNull { it.endpoint.orElse(null)?.toString() }
-            val endpointText = endpoints.firstOrNull() ?: "Peer tanpa endpoint"
+            val endpointText = endpoints.firstOrNull()
+                ?: return Result.failure(
+                    IllegalArgumentException("Bagian [Peer] belum memiliki Endpoint server US (host:port).")
+                )
             Result.success(
                 ConfigSummary(
                     config = parsed,
@@ -78,7 +96,9 @@ class WireGuardVpnManager(private val appContext: Context) {
                 )
             )
         } catch (e: Exception) {
-            Result.failure(IllegalArgumentException(e.localizedMessage ?: "Format config WireGuard tidak valid"))
+            Result.failure(
+                IllegalArgumentException("Format config WireGuard tidak valid: ${e.localizedMessage ?: e.javaClass.simpleName}")
+            )
         }
     }
 
@@ -108,9 +128,16 @@ class WireGuardVpnManager(private val appContext: Context) {
             )
             startStatsPolling(profile, endpoint, appOnlyScope)
             Result.success(Unit)
+        } catch (e: BackendException) {
+            statsJob?.cancel()
+            val msg = mapBackendReason(e)
+            Log.e("WireGuardVPN", "BackendException: ${e.reason}", e)
+            _state.value = VpnTunnelState.Error(msg)
+            Result.failure(IllegalStateException(msg, e))
         } catch (e: Exception) {
             statsJob?.cancel()
-            val msg = e.localizedMessage ?: "Gagal mengaktifkan tunnel WireGuard"
+            val msg = e.localizedMessage ?: "Gagal mengaktifkan tunnel WireGuard (${e.javaClass.simpleName})"
+            Log.e("WireGuardVPN", "Connect failed", e)
             _state.value = VpnTunnelState.Error(msg)
             Result.failure(e)
         }
@@ -151,6 +178,18 @@ class WireGuardVpnManager(private val appContext: Context) {
                 }
             }
         }
+    }
+
+    private fun mapBackendReason(e: BackendException): String = when (e.reason) {
+        BackendException.Reason.VPN_NOT_AUTHORIZED ->
+            "Izin VPN Android ditolak. Ketuk Hubungkan lagi lalu izinkan VPN."
+        BackendException.Reason.DNS_RESOLUTION_FAILURE ->
+            "Hostname server VPN tidak bisa di-resolve (DNS gagal). Pastikan koneksi internet aktif & Endpoint benar."
+        BackendException.Reason.UNABLE_TO_START_VPN ->
+            "Gagal menyalakan layanan VPN. Pastikan tidak ada VPN lain yang sedang aktif di HP."
+        BackendException.Reason.TUN_CREATION_ERROR ->
+            "Gagal membuat interface tunnel TUN di perangkat ini."
+        else -> "Error WireGuard (${e.reason}): ${e.localizedMessage ?: "Periksa file config .conf"}"
     }
 
     private fun applyAppScopeIfNeeded(rawConfig: String, appOnlyScope: Boolean): String {

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">USVault</string>
+    <string name="app_name">Multi Akun</string>
     <string name="vault_subtitle">Multi-Akun Browser • Lokasi Amerika Only</string>
     <string name="us_lock_badge">US-ONLY LOCK</string>
     <string name="us_lock_banner_title">Lokasi APK &amp; Browser Terkunci ke Amerika Serikat</string>
@@ -11,7 +11,7 @@
     <string name="open_browser">Buka Browser</string>
     <string name="active_session">Sesi Aktif</string>
     <string name="no_accounts_title">Belum Ada Akun di Vault</string>
-    <string name="no_accounts_desc">Paket Gratis mendukung hingga 5 akun terisolasi. Upgrade Premium Rp 50.000 sekali bayar untuk 5.000 akun, buat massal, dan WireGuard VPN US.</string>
+    <string name="no_accounts_desc">Semua fitur (Temp Mail Auto-OTP, VPN/Proxy US, 5 Hub Kota, Auto-Fill &amp; AI) gratis! Paket Gratis dibatasi 5 akun — upgrade Rp 50.000 sekali bayar untuk 5.000 akun &amp; buat massal.</string>
     <string name="create_first_account">Buat Akun Pertama</string>
     <string name="create_10_accounts">Buat 10 Akun Sekaligus (PRO)</string>
     <string name="us_lock_inspector_title">Kunci Lokasi Amerika (US Only)</string>
@@ -31,5 +31,5 @@
     <string name="onboarding_subtitle">Setiap perangkat dilindungi sistem 1-Perangkat Anti-Cheat agar akun publik tetap adil dan aman.</string>
     <string name="premium_badge">PREMIUM LIFETIME</string>
     <string name="upgrade_premium_cta">Upgrade Premium Rp 50k</string>
-    <string name="admin_panel_title">Panel Admin USVault</string>
+    <string name="admin_panel_title">Panel Admin Multi Akun</string>
 </resources>

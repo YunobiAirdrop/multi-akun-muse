@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "USVault"
+rootProject.name = "Multi Akun"
 
 include(":app")

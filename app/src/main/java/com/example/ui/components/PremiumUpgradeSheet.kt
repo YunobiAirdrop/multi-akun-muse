@@ -112,7 +112,7 @@ fun PremiumUpgradeSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isPremium) "Status: PREMIUM LIFETIME" else "Upgrade USVault Premium",
+                        text = if (isPremium) "Status: PREMIUM LIFETIME" else "Upgrade Multi Akun Premium",
                         style = MaterialTheme.typography.titleLarge,
                         color = if (isPremium) EmeraldSession else Color.White
                     )
@@ -141,12 +141,9 @@ fun PremiumUpgradeSheet(
                         style = MaterialTheme.typography.titleMedium,
                         color = AmberAccent
                     )
-                    PremiumPerkRow("Multi-Akun Browser Terisolasi hingga 5.000 profil (Gratis 5 akun)")
-                    PremiumPerkRow("Grup Komando AI Muse Unlimited & Anti-Tabrakan Berurutan")
-                    PremiumPerkRow("Koneksi API Eksternal (OpenAI / DeepSeek / OpenRouter)")
-                    PremiumPerkRow("Tugas Berantai (@Akun1 -> @Akun2) & Broadcast serentak")
-                    PremiumPerkRow("Kontrol HP Smart Auto-Fill 1-Ketuk (Gmail, Sandi RAM, OTP, Tgl Lahir)")
-                    PremiumPerkRow("Buat Massal 10–1.000 akun + 5 Hub Kota US + WireGuard VPN Built-In")
+                    PremiumPerkRow("Multi-Akun Browser Terisolasi hingga 5.000 profil (Gratis maks. 5 akun)")
+                    PremiumPerkRow("Buat Massal 10–1.000 akun sekaligus dalam 1 klik")
+                    PremiumPerkRow("Semua fitur lain (Temp Mail Auto-OTP, WireGuard VPN & Proxy US, 5 Hub Kota, Mode Desktop, Kontrol HP Auto-Fill & Grup AI) sudah GRATIS untuk semua pengguna!")
                 }
             }
 

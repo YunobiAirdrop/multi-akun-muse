@@ -30,8 +30,10 @@ import com.example.data.UserVaultProfile
 import com.example.data.VaultPreferences
 import com.example.data.VpnProfileDao
 import com.example.data.VpnProfileEntity
+import com.example.tempmail.TempMailManager
 import com.example.uslock.UsHub
 import com.example.uslock.UsRegionLock
+import com.example.vpn.NetworkIpTelemetry
 import com.example.vpn.VpnTunnelState
 import com.example.vpn.WireGuardVpnManager
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -92,6 +94,7 @@ class VaultViewModel(
     private val commandCenterDao: CommandCenterDao,
     val vpnManager: WireGuardVpnManager,
     val sessionManager: ProfileSessionManager,
+    val tempMailManager: TempMailManager,
     private val preferences: VaultPreferences,
     private val multiAgentEngine: MultiAgentEngine = MultiAgentEngine()
 ) : ViewModel() {
@@ -421,7 +424,7 @@ class VaultViewModel(
                 _activeProfileId.value = savedActiveId
             }
 
-            seedDefaultAgentsIfNeeded()
+            cleanupLegacyDefaultAgents()
         }
 
         viewModelScope.launch {
@@ -431,18 +434,14 @@ class VaultViewModel(
         }
 
         viewModelScope.launch {
-            isPremiumOrAdmin
-                .flatMapLatest { premium ->
-                    if (!premium) flowOf(emptyList())
-                    else cloudRepository.observeCloudVpnConfigs(currentUserId)
-                        .catch { error ->
-                            val firestoreError = generateSequence(error) { it.cause }
-                                .filterIsInstance<FirebaseFirestoreException>()
-                                .firstOrNull()
-                            if (firestoreError == null && error is CancellationException) throw error
-                            Log.w(TAG, "Error observing cloud VPN configs", firestoreError ?: error)
-                            emit(emptyList())
-                        }
+            cloudRepository.observeCloudVpnConfigs(currentUserId)
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    Log.w(TAG, "Error observing cloud VPN configs", firestoreError ?: error)
+                    emit(emptyList())
                 }
                 .collect { cloudVpns ->
                     reconcileCloudVpns(cloudVpns)
@@ -489,61 +488,9 @@ class VaultViewModel(
         }
     }
 
-    private suspend fun seedDefaultAgentsIfNeeded() {
-        if (commandCenterDao.getAgentCount() == 0) {
-            val now = System.currentTimeMillis()
-            commandCenterDao.insertAgents(
-                listOf(
-                    AgentProfileEntity(
-                        name = "SAKEN",
-                        roleBadge = "mandor",
-                        providerType = AgentProviderType.GEMINI_BUILTIN,
-                        modelId = "gemini-4-hydrogen",
-                        systemPersona = "Mandor utama Grup Komando Muse AI. Mengoordinasi pembagian tugas akun Muse agar tidak bertabrakan.",
-                        customTaskInstruction = "Koordinator utama & pembagi tugas grup komando.",
-                        priorityOrder = 1,
-                        groupParticipationEnabled = true,
-                        strictMentionOnly = false,
-                        isConnected = true,
-                        lastLatencyMs = 240L,
-                        localTokensUsed = 0L,
-                        weeklyPercent = 0,
-                        autoApprove = true,
-                        avatarColorHex = 0xFF2563EB,
-                        createdAt = now,
-                        lastSyncAt = now
-                    ),
-                    AgentProfileEntity(
-                        name = "Sakura",
-                        roleBadge = "tester",
-                        providerType = AgentProviderType.GEMINI_BUILTIN,
-                        modelId = "gemini-3.5-flash-lite",
-                        systemPersona = "Reviewer & editor kreatif. Menyempurnakan hasil tugas dari akun Muse lain sebelum dikirim ke BOS.",
-                        customTaskInstruction = "Menyunting dan memverifikasi hasil akhir agar rapi sebelum diserahkan ke BOS.",
-                        priorityOrder = 2,
-                        groupParticipationEnabled = true,
-                        strictMentionOnly = true,
-                        isConnected = true,
-                        lastLatencyMs = 190L,
-                        localTokensUsed = 0L,
-                        weeklyPercent = 0,
-                        autoApprove = true,
-                        avatarColorHex = 0xFF10B981,
-                        createdAt = now,
-                        lastSyncAt = now
-                    )
-                )
-            )
-            commandCenterDao.insertMessage(
-                GroupMessageEntity(
-                    senderId = "agent_1",
-                    senderName = "SAKEN",
-                    senderRole = "mandor",
-                    content = "Halo BOS, Grup Komando AI Muse siap! Setiap akun Muse terdaftar otomatis masuk ke grup ini. Ketuk ikon Atur Tugas AI di atas untuk mengatur tugas masing-masing akun & urutan anti-tabrakan sesuka BOS.",
-                    timestamp = now
-                )
-            )
-        }
+    private suspend fun cleanupLegacyDefaultAgents() {
+        commandCenterDao.deleteLegacyDefaultAgents()
+        commandCenterDao.deleteLegacyWelcomeMessages()
     }
 
     private suspend fun reconcileCloudVpns(cloudVpns: List<CloudVpnConfig>) {
@@ -609,10 +556,6 @@ class VaultViewModel(
 
     fun setGlobalUsHub(hub: UsHub) {
         viewModelScope.launch {
-            if (!isPremiumOrAdmin.value && hub != UsHub.NEW_YORK) {
-                _statusMessage.value = "Hub ${hub.city} khusus Premium. Free menggunakan New York, NY."
-                return@launch
-            }
             preferences.setDefaultUsHub(hub)
             UsRegionLock.enforceAppUsEnvironment(hub)
             _statusMessage.value = "Lokasi US terkunci ke ${hub.displayName}"
@@ -659,8 +602,8 @@ class VaultViewModel(
     ): Result<AccountProfileEntity> {
         val premium = isPremiumOrAdmin.value
         val limit = if (premium) AccountRepository.MAX_ACCOUNTS else PlanTier.FREE.maxAccounts
-        val effectiveHub = if (premium) usHub else UsHub.NEW_YORK
-        val effectiveProxy = if (premium) proxyAddress else ""
+        val effectiveHub = usHub
+        val effectiveProxy = proxyAddress.trim()
 
         val result = repository.createAccount(
             name = name,
@@ -754,7 +697,7 @@ class VaultViewModel(
         viewModelScope.launch {
             val lines = rawBackup.lines().map { it.trim() }.filter { it.startsWith("#") }
             if (lines.isEmpty()) {
-                _statusMessage.value = "Format backup tidak dikenali. Tempel hasil ekspor USVault."
+                _statusMessage.value = "Format backup tidak dikenali. Tempel hasil ekspor Multi Akun."
                 return@launch
             }
             val premium = isPremiumOrAdmin.value
@@ -864,10 +807,6 @@ class VaultViewModel(
 
     fun toggleDesktopMode(profile: AccountProfileEntity) {
         viewModelScope.launch {
-            if (!isPremiumOrAdmin.value) {
-                _statusMessage.value = "Mode Desktop US adalah fitur Premium (Rp 50.000 sekali bayar)."
-                return@launch
-            }
             val updated = profile.copy(isDesktopMode = !profile.isDesktopMode)
             repository.updateProfile(updated)
             cloudRepository.updateProfileFields(currentUserId, updated)
@@ -887,9 +826,8 @@ class VaultViewModel(
         newProxy: String
     ) {
         viewModelScope.launch {
-            val premium = isPremiumOrAdmin.value
-            val effectiveHub = if (premium) newHub else UsHub.fromId(profile.usHubId)
-            val effectiveProxy = if (premium) newProxy.trim() else ""
+            val effectiveHub = newHub
+            val effectiveProxy = newProxy.trim()
             val updated = profile.copy(
                 name = newName.trim().ifEmpty { profile.name },
                 usernameHint = newHint.trim(),
@@ -936,9 +874,9 @@ class VaultViewModel(
 
     fun buildVaultExportText(): String {
         val list = allProfiles.value
-        if (list.isEmpty()) return "Belum ada akun di USVault."
+        if (list.isEmpty()) return "Belum ada akun di Multi Akun."
         return buildString {
-            appendLine("=== USVault Backup (${list.size} Akun) ===")
+            appendLine("=== Multi Akun Backup (${list.size} Akun) ===")
             list.forEach { item ->
                 appendLine("#${item.slotNumber.toString().padStart(4, '0')} | ${item.platformTag} | ${item.name} | ${item.usernameHint.ifBlank { "-" }} | ${item.usHubId.uppercase()} | ${item.lastUrl}")
             }
@@ -958,18 +896,7 @@ class VaultViewModel(
         colorHex: Long
     ) {
         viewModelScope.launch {
-            val premium = isPremiumOrAdmin.value
             val currentAgents = commandCenterDao.getAgentsOnce()
-            if (!premium) {
-                if (providerType == AgentProviderType.OPENAI_COMPATIBLE) {
-                    _statusMessage.value = "Koneksi API Eksternal (OpenAI/DeepSeek/OpenRouter) khusus paket Premium."
-                    return@launch
-                }
-                if (currentAgents.count { it.isConnected } >= FREE_MAX_ACTIVE_AGENTS) {
-                    _statusMessage.value = "User Gratis hanya dapat mengaktifkan $FREE_MAX_ACTIVE_AGENTS AI Agent. Upgrade Premium untuk Multi-Agent Unlimited!"
-                    return@launch
-                }
-            }
             val cleanName = name.trim().replace(Regex("\\s+"), "_").ifEmpty { "Agent #${currentAgents.size + 1}" }
             val nextOrder = (currentAgents.maxOfOrNull { it.priorityOrder } ?: 0) + 1
             val entity = AgentProfileEntity(
@@ -1067,21 +994,12 @@ class VaultViewModel(
 
         viewModelScope.launch {
             groupExecutionMutex.withLock {
-                val premium = isPremiumOrAdmin.value
                 val allAgents = commandCenterDao.getAgentsOnce()
                 val participatingAgents = allAgents.filter { it.groupParticipationEnabled && it.isConnected }
-                val availableAgents = if (premium) participatingAgents else participatingAgents.take(FREE_MAX_ACTIVE_AGENTS)
+                val availableAgents = participatingAgents
                 if (availableAgents.isEmpty()) {
                     _statusMessage.value = "Belum ada akun Muse AI aktif di grup. Aktifkan di Atur Tugas AI atau Connect."
                     return@withLock
-                }
-
-                if (!premium) {
-                    val usedToday = preferences.getFreeDailyAiCountOnce()
-                    if (usedToday >= FREE_DAILY_AI_LIMIT) {
-                        _statusMessage.value = "Batas chat AI Gratis ($FREE_DAILY_AI_LIMIT perintah/hari) tercapai. Upgrade Premium Rp 50.000 untuk Unlimited!"
-                        return@withLock
-                    }
                 }
 
                 commandCenterDao.insertMessage(
@@ -1096,19 +1014,6 @@ class VaultViewModel(
 
                 val mentionedTargets = parseChainTargets(text, participatingAgents)
                 if (mentionedTargets.size >= 2) {
-                    if (!premium) {
-                        commandCenterDao.insertMessage(
-                            GroupMessageEntity(
-                                senderId = "SYSTEM",
-                                senderName = "Sistem",
-                                senderRole = "sistem",
-                                isSystem = true,
-                                content = "Antrean Anti-Tabrakan multi-akun (${mentionedTargets.joinToString(" → ") { "@${it.name}" }}) adalah fitur Premium Rp 50.000."
-                            )
-                        )
-                        _statusMessage.value = "Multi-Agent berantai khusus Premium. Upgrade ke PRO!"
-                        return@withLock
-                    }
                     // Sort strictly by user-defined mention order or anti-collision priority
                     val ordered = if (groupCollisionMode.value == VaultPreferences.MODE_ANTI_COLLISION_QUEUE) {
                         mentionedTargets.sortedBy { it.priorityOrder }
@@ -1133,18 +1038,6 @@ class VaultViewModel(
                                         senderRole = "sistem",
                                         isSystem = true,
                                         content = "@${lockedOrMuted.name} sedang di-Mute dari grup. Aktifkan lagi di Atur Tugas AI."
-                                    )
-                                )
-                                return@withLock
-                            }
-                            if (lockedOrMuted != null && !premium) {
-                                commandCenterDao.insertMessage(
-                                    GroupMessageEntity(
-                                        senderId = "SYSTEM",
-                                        senderName = "Sistem",
-                                        senderRole = "sistem",
-                                        isSystem = true,
-                                        content = "@${lockedOrMuted.name} membutuhkan paket Premium untuk Multi-Akun AI."
                                     )
                                 )
                                 return@withLock
@@ -1183,7 +1076,7 @@ class VaultViewModel(
                             availableAgents.firstOrNull { !it.strictMentionOnly } ?: availableAgents.first()
                         }
                     }
-                    executeSingleAgentReply(targetAgent, text, countAgainstFreeQuota = !premium)
+                    executeSingleAgentReply(targetAgent, text, countAgainstFreeQuota = false)
                 }
             }
         }
@@ -1264,10 +1157,6 @@ class VaultViewModel(
         initialPrompt: String
     ) {
         viewModelScope.launch {
-            if (!isPremiumOrAdmin.value) {
-                _statusMessage.value = "Tugas Berantai adalah fitur Premium Rp 50.000 sekali bayar."
-                return@launch
-            }
             val all = commandCenterDao.getAgentsOnce()
             val selected = agentIds.mapNotNull { id -> all.firstOrNull { it.id == id } }
             if (selected.isEmpty() || initialPrompt.isBlank()) {
@@ -1501,10 +1390,6 @@ class VaultViewModel(
         if (clean.isEmpty() || _isAgentBusy.value) return
         viewModelScope.launch {
             groupExecutionMutex.withLock {
-                if (!isPremiumOrAdmin.value) {
-                    _statusMessage.value = "Broadcast ke semua AI Muse adalah fitur Premium Rp 50.000."
-                    return@withLock
-                }
                 val activeAgents = commandCenterDao.getAgentsOnce()
                     .filter { it.isConnected && it.groupParticipationEnabled }
                 if (activeAgents.isEmpty()) {
@@ -1652,29 +1537,33 @@ class VaultViewModel(
         viewModelScope.launch {
             _ipTelemetry.value = IpTelemetryState.Loading
             val started = System.currentTimeMillis()
+            val effectiveProxy = activeProfile.value?.proxyAddress?.ifBlank { null }
+                ?: globalProxyAddress.value
             val result = withContext(Dispatchers.IO) {
-                try {
-                    val conn = (URL("https://ipwho.is/").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 7000
-                        readTimeout = 7000
-                        setRequestProperty("Accept-Language", UsRegionLock.LOCKED_ACCEPT_LANGUAGE)
-                    }
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    if (json.optBoolean("success", true)) {
+                NetworkIpTelemetry.fetchPublicIp(effectiveProxy).fold(
+                    onSuccess = { info ->
                         IpTelemetryState.Loaded(
-                            ip = json.optString("ip", "Unknown"),
-                            country = json.optString("country", "Unknown"),
-                            countryCode = json.optString("country_code", "--"),
-                            city = json.optString("city", "Unknown"),
-                            isp = json.optJSONObject("connection")?.optString("isp", "") ?: ""
+                            ip = info.ip,
+                            country = info.country,
+                            countryCode = info.countryCode,
+                            city = info.city,
+                            isp = buildString {
+                                if (info.isp.isNotBlank()) append(info.isp)
+                                if (info.viaProxy) {
+                                    if (isNotEmpty()) append(" • ")
+                                    append("via Proxy")
+                                }
+                                if (isNotEmpty()) append(" • ")
+                                append(info.providerName)
+                            }
                         )
-                    } else {
-                        IpTelemetryState.Error("Gagal membaca info IP jaringan")
+                    },
+                    onFailure = { err ->
+                        IpTelemetryState.Error(
+                            err.localizedMessage ?: "Gagal cek IP publik. Pastikan koneksi internet aktif."
+                        )
                     }
-                } catch (e: Exception) {
-                    IpTelemetryState.Error(e.localizedMessage ?: "Koneksi jaringan tidak tersedia")
-                }
+                )
             }
             val elapsed = System.currentTimeMillis() - started
             if (result is IpTelemetryState.Loaded) {
@@ -1692,26 +1581,22 @@ class VaultViewModel(
 
     fun saveGlobalProxy(proxyAddress: String) {
         viewModelScope.launch {
-            if (!isPremiumOrAdmin.value) {
-                _statusMessage.value = "Proxy US & VPN adalah fitur Premium."
-                return@launch
-            }
-            val cleaned = proxyAddress.trim()
-            preferences.setGlobalProxyAddress(cleaned)
-            _statusMessage.value = if (cleaned.isEmpty()) {
-                "Proxy US global dihapus"
-            } else {
-                "Proxy US global diterapkan: $cleaned"
+            val validation = NetworkIpTelemetry.validateProxyAddress(proxyAddress)
+            validation.onSuccess { cleaned ->
+                preferences.setGlobalProxyAddress(cleaned)
+                _statusMessage.value = if (cleaned.isEmpty()) {
+                    "Proxy US global dihapus"
+                } else {
+                    "Proxy US global diterapkan: $cleaned"
+                }
+            }.onFailure { err ->
+                _statusMessage.value = err.message ?: "Format proxy tidak valid"
             }
         }
     }
 
     fun saveVpnConfig(name: String, usHub: UsHub, rawConfig: String) {
         viewModelScope.launch {
-            if (!isPremiumOrAdmin.value) {
-                _statusMessage.value = "WireGuard VPN US adalah fitur Premium."
-                return@launch
-            }
             val parsed = vpnManager.parseAndValidateConfig(rawConfig)
             parsed.onSuccess { summary ->
                 val entity = VpnProfileEntity(
@@ -1721,8 +1606,12 @@ class VaultViewModel(
                     wireGuardConfig = rawConfig.trim()
                 )
                 vpnDao.insert(entity)
-                cloudRepository.saveVpnConfig(currentUserId, entity)
-                _statusMessage.value = "Config VPN ${entity.name} disimpan & tersinkron"
+                val cloudRes = cloudRepository.saveVpnConfig(currentUserId, entity)
+                _statusMessage.value = if (cloudRes.isSuccess) {
+                    "Config VPN ${entity.name} disimpan & tersinkron"
+                } else {
+                    "Config VPN ${entity.name} disimpan di perangkat ini"
+                }
             }.onFailure { err ->
                 _statusMessage.value = err.message ?: "Config WireGuard tidak valid"
             }
@@ -1733,10 +1622,6 @@ class VaultViewModel(
         profile: VpnProfileEntity,
         onNeedPermission: (Intent) -> Unit
     ) {
-        if (!isPremiumOrAdmin.value) {
-            _statusMessage.value = "WireGuard VPN US membutuhkan paket Premium."
-            return
-        }
         val permIntent = vpnManager.prepareVpnPermissionIntent()
         if (permIntent != null) {
             pendingVpnProfile = profile

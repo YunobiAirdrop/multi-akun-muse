@@ -60,6 +60,12 @@ interface CommandCenterDao {
     @Query("DELETE FROM agent_profiles WHERE id = :id")
     suspend fun deleteAgent(id: Long)
 
+    @Query("DELETE FROM agent_profiles WHERE linkedAccountProfileId = 0 AND UPPER(name) IN ('SAKEN', 'SAKURA')")
+    suspend fun deleteLegacyDefaultAgents()
+
+    @Query("DELETE FROM group_messages WHERE UPPER(senderName) IN ('SAKEN', 'SAKURA') AND isUser = 0 AND (senderId = 'agent_1' OR content LIKE '%Grup Komando AI Muse siap%')")
+    suspend fun deleteLegacyWelcomeMessages()
+
     // Group Chat Messages
     @Query("SELECT * FROM group_messages ORDER BY timestamp ASC, id ASC LIMIT 250")
     fun observeGroupMessages(): Flow<List<GroupMessageEntity>>

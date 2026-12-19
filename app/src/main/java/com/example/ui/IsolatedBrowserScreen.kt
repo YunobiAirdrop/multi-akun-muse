@@ -28,9 +28,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
@@ -96,6 +99,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.data.AccountProfileEntity
 import com.example.data.ProfileSessionManager
+import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.EmeraldSession
@@ -128,6 +132,8 @@ fun IsolatedBrowserScreen(
     onOpenUsLockInspector: () -> Unit,
     onOpenVpnManager: () -> Unit,
     onOpenKontrolHp: () -> Unit,
+    onOpenTempMail: () -> Unit = {},
+    tempMailUnreadCount: Int = 0,
     onToggleAutoApprove: () -> Unit,
     onQuotaDetected: (vmId: String, weeklyPercent: Int) -> Unit,
     onNavigationChanged: (profileId: Long, url: String, title: String) -> Unit,
@@ -205,6 +211,7 @@ fun IsolatedBrowserScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -261,14 +268,21 @@ fun IsolatedBrowserScreen(
                         }
                     }
 
-                    val isVpnOn = vpnState is VpnTunnelState.Connected || globalProxyAddress.isNotBlank() || profile.proxyAddress.isNotBlank()
+                    val hasProxy = globalProxyAddress.isNotBlank() || profile.proxyAddress.isNotBlank()
+                    val (vpnPillLabel, vpnPillColor) = when {
+                        vpnState is VpnTunnelState.Connected -> "VPN ON" to EmeraldSession
+                        hasProxy -> "PRX ON" to EmeraldSession
+                        vpnState is VpnTunnelState.Connecting -> "VPN…" to AmberAccent
+                        vpnState is VpnTunnelState.Error -> "VPN ERR" to UsCrimson
+                        else -> "VPN OFF" to TextSecondary
+                    }
                     Surface(
                         onClick = onOpenVpnManager,
                         shape = RoundedCornerShape(12.dp),
-                        color = (if (isVpnOn) EmeraldSession else CobaltPrimary).copy(alpha = 0.18f),
+                        color = vpnPillColor.copy(alpha = 0.16f),
                         border = BorderStroke(
                             1.dp,
-                            (if (isVpnOn) EmeraldSession else CobaltPrimary).copy(alpha = 0.65f)
+                            vpnPillColor.copy(alpha = 0.7f)
                         ),
                         modifier = Modifier.testTag("browser_vpn_pill")
                     ) {
@@ -279,14 +293,12 @@ fun IsolatedBrowserScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.VpnKey,
-                                contentDescription = "VPN US Built-In",
-                                tint = if (isVpnOn) EmeraldSession else CobaltBright,
+                                contentDescription = "Status VPN US",
+                                tint = vpnPillColor,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = if (vpnState is VpnTunnelState.Connected) "VPN"
-                                else if (globalProxyAddress.isNotBlank() || profile.proxyAddress.isNotBlank()) "PRX"
-                                else "VPN",
+                                text = vpnPillLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
@@ -461,6 +473,19 @@ fun IsolatedBrowserScreen(
                                     }
                                 )
                                 DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (tempMailUnreadCount > 0) "Temp Mail & OTP ($tempMailUnreadCount baru)"
+                                            else "Temp Mail & OTP Built-In"
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = EmeraldSession) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenTempMail()
+                                    }
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Kontrol HP • Smart Auto-Fill") },
                                     leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, tint = CobaltBright) },
                                     onClick = {
@@ -489,11 +514,8 @@ fun IsolatedBrowserScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            when {
-                                                profile.isDesktopMode -> "Beralih ke Mode Mobile US"
-                                                isPremium -> "Beralih ke Mode Desktop US"
-                                                else -> "Mode Desktop US (PRO)"
-                                            }
+                                            if (profile.isDesktopMode) "Beralih ke Mode Mobile US"
+                                            else "Beralih ke Mode Desktop US"
                                         )
                                     },
                                     leadingIcon = {
@@ -556,6 +578,7 @@ fun IsolatedBrowserScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
@@ -622,6 +645,28 @@ fun IsolatedBrowserScreen(
                     }
 
                     IconButton(
+                        onClick = onOpenTempMail,
+                        modifier = Modifier.testTag("browser_tempmail_button")
+                    ) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.Email,
+                                contentDescription = "Temp Mail & OTP",
+                                tint = EmeraldSession
+                            )
+                            if (tempMailUnreadCount > 0) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = UsCrimson,
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .align(Alignment.TopEnd)
+                                ) {}
+                            }
+                        }
+                    }
+
+                    IconButton(
                         onClick = onOpenKontrolHp,
                         modifier = Modifier.testTag("browser_kontrol_hp_button")
                     ) {
@@ -638,7 +683,7 @@ fun IsolatedBrowserScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Apps,
-                            contentDescription = "Daftar 5000 akun",
+                            contentDescription = "Daftar akun",
                             tint = TextPrimary
                         )
                     }

@@ -308,7 +308,7 @@ class MultiAgentEngine {
                 "mandor" -> "Koordinator utama (mandor) yang tegas, strategis, dan ringkas dalam mengarahkan tim."
                 "tester" -> "Reviewer & QA spesialis yang teliti menyunting hasil, mengecek detail, dan memberi saran praktis."
                 "muse-ai" -> "Akun Muse AI terdaftar milik BOS yang menjalankan tugas spesifik sesuai spesialisasinya."
-                else -> "Asisten AI kolaboratif di ruang komando akun Muse USVault."
+                else -> "Asisten AI kolaboratif di ruang komando akun Muse Multi Akun."
             }
         }
         val customDirective = agent.customTaskInstruction.trim()

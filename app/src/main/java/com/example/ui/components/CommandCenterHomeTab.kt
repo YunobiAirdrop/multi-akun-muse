@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
@@ -90,6 +91,8 @@ fun CommandCenterHomeTab(
     onOpenSettings: () -> Unit,
     onOpenBroadcast: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenTempMail: () -> Unit = {},
+    tempMailUnreadCount: Int = 0,
     onOpenPremiumUpgrade: () -> Unit
 ) {
     val pagerState = rememberPagerState(pageCount = { agents.size.coerceAtLeast(1) })
@@ -202,7 +205,7 @@ fun CommandCenterHomeTab(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    text = (agent?.name ?: "SA").take(2).uppercase(),
+                                                    text = (agent?.name ?: "AI").take(2).uppercase(),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = Color.White,
                                                     fontWeight = FontWeight.Bold
@@ -215,14 +218,14 @@ fun CommandCenterHomeTab(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
-                                                    text = agent?.name ?: "SAKEN",
+                                                    text = agent?.name ?: "Belum ada Agent",
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = Color.White,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
-                                                SmallBadge(agent?.roleBadge ?: "mandor", Color.White)
+                                                SmallBadge(agent?.roleBadge ?: "muse-ai", Color.White)
                                             }
                                             Text(
                                                 text = agent?.customTaskInstruction?.takeIf { it.isNotBlank() }
@@ -367,6 +370,68 @@ fun CommandCenterHomeTab(
             }
         }
 
+        // Built-in Temp Mail + Auto-OTP quick card
+        item(key = "tempmail_shortcut") {
+            Surface(
+                onClick = onOpenTempMail,
+                shape = RoundedCornerShape(16.dp),
+                color = EmeraldSession.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, EmeraldSession.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_tempmail_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = EmeraldSession.copy(alpha = 0.22f),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Email, contentDescription = null, tint = EmeraldSession)
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Temp Mail + Auto-OTP",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = EmeraldSession.copy(alpha = 0.22f)
+                            ) {
+                                Text(
+                                    text = if (tempMailUnreadCount > 0) "$tempMailUnreadCount BARU" else "GRATIS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldSession,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Email sementara Mail.tm / Mail.gw dengan notifikasi & isi OTP otomatis saat daftar Muse.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text("BUKA", style = MaterialTheme.typography.labelLarge, color = EmeraldSession, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
         // Active Browser Resume Banner
         if (activeProfile != null) {
             item(key = "active_browser_shortcut") {
@@ -423,13 +488,13 @@ fun CommandCenterHomeTab(
                         Icon(Icons.Default.Star, contentDescription = null, tint = AmberAccent, modifier = Modifier.size(28.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Paket Gratis ($freeDailyAiUsed/$freeDailyAiLimit Chat AI Hari Ini)",
+                                text = "Paket Gratis ($totalAccountCount/$maxAccountQuota Akun)",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = AmberAccent,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Upgrade Rp 50.000 Sekali Bayar: 5.000 Akun, Multi-Akun AI Anti-Tabrakan Unlimited, OpenAI/DeepSeek API, Kontrol HP Auto-Fill & WireGuard VPN US.",
+                                text = "Semua fitur (Temp Mail Auto-OTP, VPN/Proxy US, 5 Hub Kota, Mode Desktop, Auto-Fill & Multi-Agent AI) GRATIS! Upgrade Rp 50.000 sekali bayar hanya untuk buka kuota hingga 5.000 akun & Buat Massal.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.9f)
                             )
